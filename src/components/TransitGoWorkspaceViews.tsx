@@ -60,19 +60,19 @@ const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   icon: Icon,
   rightSlot,
 }) => (
-  <div className="bg-[#111827] border-b border-slate-800 px-5 sm:px-8 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+  <div className="bg-white border-b border-[#E2E0DA] px-5 sm:px-8 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div className="flex items-start gap-3">
-      <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/35 flex items-center justify-center shrink-0 mt-0.5">
-        <Icon className="w-5 h-5 text-sky-400" aria-hidden="true" />
+      <div className="w-10 h-10 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center shrink-0 mt-0.5">
+        <Icon className="w-5 h-5 text-[#1D4ED8]" aria-hidden="true" />
       </div>
       <div>
-        <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
+        <div className="text-[11px] font-mono uppercase tracking-wider text-[#1D4ED8]">
           {kicker}
         </div>
-        <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight mt-0.5">
+        <h1 className="text-xl sm:text-2xl font-serif font-semibold text-[#141821] tracking-tight mt-0.5">
           {title}
         </h1>
-        <p className="text-xs text-slate-400 mt-0.5 max-w-2xl">{subtitle}</p>
+        <p className="text-xs text-[#525866] mt-0.5 max-w-2xl">{subtitle}</p>
       </div>
     </div>
     {rightSlot}
@@ -113,14 +113,14 @@ export const SchedulesWorkspace: React.FC<SchedulesWorkspaceProps> = ({
   }, [railSelectNonce, initialRailTrainNumber]);
 
   return (
-    <div className="min-h-screen bg-[#0B1120] text-slate-100 pb-20 lg:pb-12">
+    <div className="min-h-screen bg-[#F8F7F4] text-[#141821] pb-20 lg:pb-12">
       <WorkspaceHeader
         kicker="Live IST Timetables & Rolling Stock"
         title="Schedules & Lines"
         subtitle="GTFS-compatible Suburban EMU & RRTS platform boards, intercity Indian Railways running status & PNR lookup, and all 8 transport mode specifications."
         icon={CalendarClock}
         rightSlot={
-          <div className="flex items-center gap-1 p-1 bg-[#0B1120] border border-slate-800 rounded-lg self-start sm:self-auto">
+          <div className="flex items-center gap-1 p-1 bg-[#F3F1EC] border border-[#E2E0DA] rounded-lg self-start sm:self-auto">
             {(
               [
                 { id: 'boards', label: 'EMU & RRTS Boards' },
@@ -134,8 +134,8 @@ export const SchedulesWorkspace: React.FC<SchedulesWorkspaceProps> = ({
                 onClick={() => setSubTab(tab.id)}
                 className={`min-h-[36px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
                   subTab === tab.id
-                    ? 'bg-sky-500 text-slate-950 font-semibold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#1D4ED8] text-white font-semibold'
+                    : 'text-[#525866] hover:text-[#141821]'
                 }`}
               >
                 {tab.label}
@@ -145,22 +145,20 @@ export const SchedulesWorkspace: React.FC<SchedulesWorkspaceProps> = ({
         }
       />
 
-      <div className="p-4 sm:p-6">
+      <div className={subTab === 'systems' ? 'py-6' : 'p-4 sm:p-6'}>
         {subTab === 'boards' && <SuburbanDepartureBoard activeCityId={activeCityId} />}
         {subTab === 'railways' && (
           <RailwaysRunningStatusBoard initialTrainNumber={initialRailTrainNumber} />
         )}
         {subTab === 'systems' && (
-          <div className="bg-[#F8F7F4] text-[#141821] rounded-2xl border border-slate-800 py-6 shadow-xl">
-            <SystemsDirectoryView
-              selectedModeId={selectedModeId}
-              selectedSystemId={selectedSystemId}
-              onSelectMode={onSelectMode}
-              onSelectSystem={onSelectSystem}
-              onSelectCity={onSelectCity}
-              onOpenMapCity={onOpenMapCity}
-            />
-          </div>
+          <SystemsDirectoryView
+            selectedModeId={selectedModeId}
+            selectedSystemId={selectedSystemId}
+            onSelectMode={onSelectMode}
+            onSelectSystem={onSelectSystem}
+            onSelectCity={onSelectCity}
+            onOpenMapCity={onOpenMapCity}
+          />
         )}
       </div>
     </div>
@@ -190,21 +188,21 @@ const UnifiedPassQrSvg: React.FC<{ seed: number }> = ({ seed }) => {
   return (
     <svg
       viewBox="0 0 104 104"
-      className="w-24 h-24 rounded-lg bg-white p-1.5 shrink-0"
+      className="w-24 h-24 rounded-md bg-white border border-[#E2E0DA] p-1.5 shrink-0"
       aria-label="Active Unified Pass QR Code"
     >
       {/* 3 finder squares */}
-      <rect x="6" y="6" width="24" height="24" rx="3" fill="#0B1120" />
+      <rect x="6" y="6" width="24" height="24" rx="3" fill="#141821" />
       <rect x="10" y="10" width="16" height="16" rx="1.5" fill="#FFFFFF" />
-      <rect x="14" y="14" width="8" height="8" rx="1" fill="#0B1120" />
+      <rect x="14" y="14" width="8" height="8" rx="1" fill="#141821" />
 
-      <rect x="74" y="6" width="24" height="24" rx="3" fill="#0B1120" />
+      <rect x="74" y="6" width="24" height="24" rx="3" fill="#141821" />
       <rect x="78" y="10" width="16" height="16" rx="1.5" fill="#FFFFFF" />
-      <rect x="82" y="14" width="8" height="8" rx="1" fill="#0B1120" />
+      <rect x="82" y="14" width="8" height="8" rx="1" fill="#141821" />
 
-      <rect x="6" y="74" width="24" height="24" rx="3" fill="#0B1120" />
+      <rect x="6" y="74" width="24" height="24" rx="3" fill="#141821" />
       <rect x="10" y="78" width="16" height="16" rx="1.5" fill="#FFFFFF" />
-      <rect x="14" y="82" width="8" height="8" rx="1" fill="#0B1120" />
+      <rect x="14" y="82" width="8" height="8" rx="1" fill="#141821" />
 
       {cells.map((pt, i) => (
         <rect
@@ -214,7 +212,7 @@ const UnifiedPassQrSvg: React.FC<{ seed: number }> = ({ seed }) => {
           width="6"
           height="6"
           rx="1"
-          fill="#0B1120"
+          fill="#141821"
         />
       ))}
     </svg>
@@ -316,7 +314,7 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#0B1120] text-slate-100 pb-20 lg:pb-12">
+    <div className="min-h-screen bg-[#F8F7F4] text-[#141821] pb-20 lg:pb-12">
       <WorkspaceHeader
         kicker={`Alex’s Unified Commuter Wallet · ${activeCity.name}`}
         title="Tickets & Wallet"
@@ -326,7 +324,7 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
           <button
             type="button"
             onClick={() => onOpenBooking(activeCityId)}
-            className="min-h-[42px] px-4 py-2 rounded-lg bg-[#0EA5E9] hover:bg-[#0284C7] text-slate-950 text-xs font-bold inline-flex items-center gap-2 transition-colors whitespace-nowrap self-start sm:self-auto"
+            className="min-h-[42px] px-4 py-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap self-start sm:self-auto"
           >
             <Ticket className="w-4 h-4" aria-hidden="true" />
             <span>Issue Ticket / Rail PNR In-App</span>
@@ -336,35 +334,35 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
 
       <div className="p-4 sm:p-6 space-y-6">
         {/* Active Unified Pass Hero Card */}
-        <div className="bg-gradient-to-br from-[#111827] via-[#132038] to-[#0F172A] border border-sky-500/35 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="bg-white border border-[#E2E0DA] rounded-lg p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2.5 max-w-xl">
             <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-              <QrCode className="w-4 h-4 text-teal-400" aria-hidden="true" />
-              <span className="text-teal-300 uppercase tracking-wider font-semibold">
+              <QrCode className="w-4 h-4 text-[#0F766E]" aria-hidden="true" />
+              <span className="text-[#0F766E] uppercase tracking-wider font-semibold">
                 Unified Transit Pass · Active
               </span>
-              <span className="text-slate-500">·</span>
-              <span className="text-slate-300">{passToken}</span>
+              <span className="text-[#9CA3AF]">·</span>
+              <span className="text-[#525866]">{passToken}</span>
             </div>
-            <h2 className="text-xl font-bold text-white">
+            <h2 className="text-xl font-serif font-semibold text-[#141821]">
               Alex — {activeCity.name.replace(' (NCR)', '').replace(' (MMR)', '')} Multi-Modal NCMC &amp; ONDC Pass
             </h2>
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-[#525866] leading-relaxed">
               Valid across {activeCity.name} Metro AFC gates, city electric buses, and ONDC scooter docks. Refresh your dynamic gate QR token anytime or issue metro &amp; railway tickets directly in-app.
             </p>
             <div className="pt-1 flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={refreshPassToken}
-                className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#1E293B] hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[38px] px-3.5 py-2 rounded-md bg-[#F8F7F4] hover:bg-[#F3F1EC] border border-[#E2E0DA] text-xs font-medium text-[#141821] inline-flex items-center gap-1.5 transition-colors"
               >
-                <RefreshCw className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+                <RefreshCw className="w-3.5 h-3.5 text-[#1D4ED8]" aria-hidden="true" />
                 <span>Refresh Dynamic QR</span>
               </button>
               <button
                 type="button"
                 onClick={() => onOpenBooking(activeCityId)}
-                className="min-h-[38px] px-3.5 py-2 rounded-lg bg-teal-400 hover:bg-teal-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[38px] px-3.5 py-2 rounded-md bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
                 <Ticket className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Book QR Pass or Rail PNR</span>
@@ -372,13 +370,15 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-4 bg-[#0B1120]/80 border border-slate-700/80 rounded-xl p-3.5 self-start md:self-auto">
+          <div className="flex items-center gap-4 bg-[#F8F7F4] border border-[#E2E0DA] rounded-lg p-3.5 self-start md:self-auto">
             <UnifiedPassQrSvg seed={qrSeed} />
             <div className="space-y-1 text-xs">
-              <div className="font-mono text-[11px] text-sky-400 uppercase">Gate Scanner Ready</div>
-              <div className="font-semibold text-white">10% NCMC Discount</div>
-              <div className="text-[11px] text-slate-400">Metro · Bus · Water · Scooter</div>
-              <div className="font-mono text-[11px] text-teal-300 tabular-nums pt-1">
+              <div className="font-mono text-[11px] text-[#1D4ED8] uppercase font-medium">
+                Gate Scanner Ready
+              </div>
+              <div className="font-semibold text-[#141821]">10% NCMC Discount</div>
+              <div className="text-[11px] text-[#525866]">Metro · Bus · Water · Scooter</div>
+              <div className="font-mono text-[11px] text-[#0F766E] font-medium tabular-nums pt-1">
                 Token: {passToken}
               </div>
             </div>
@@ -389,10 +389,10 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-slate-100">
+              <h2 className="text-base font-serif font-semibold text-[#141821]">
                 Active In-App Tickets &amp; Indian Railways PNRs
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#525866]">
                 Managed end-to-end via Unified Control API — rotate gate QR codes or cancel with instant refund right here.
               </p>
             </div>
@@ -400,10 +400,10 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
               type="button"
               onClick={loadUnifiedTickets}
               disabled={ticketsLoading}
-              className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#111827] hover:bg-[#1E293B] border border-slate-800 text-xs font-mono text-slate-300 inline-flex items-center gap-1.5"
+              className="min-h-[36px] px-3 py-1.5 rounded-md bg-white hover:bg-[#F3F1EC] border border-[#E2E0DA] text-xs font-mono text-[#525866] inline-flex items-center gap-1.5 transition-colors"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 text-sky-400 ${ticketsLoading ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 text-[#1D4ED8] ${ticketsLoading ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
               <span>{issuedTickets.length} records</span>
@@ -411,12 +411,12 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
           </div>
 
           {ticketBanner && (
-            <div className="p-3 bg-teal-950/50 border border-teal-700/60 rounded-lg text-xs text-teal-200">
+            <div className="p-3 bg-[#ECFDF5] border border-[#A7F3D0] rounded-md text-xs text-[#0F766E]">
               {ticketBanner}
             </div>
           )}
           {ticketError && (
-            <div className="p-3 bg-rose-950/50 border border-rose-800/60 rounded-lg text-xs text-rose-200">
+            <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-md text-xs text-[#991B1B]">
               {ticketError}
             </div>
           )}
@@ -428,8 +428,8 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
               return (
                 <div
                   key={tkt.id}
-                  className={`bg-[#111827] border rounded-xl p-4 flex flex-col sm:flex-row items-start justify-between gap-4 ${
-                    isConfirmed ? 'border-slate-800' : 'border-slate-800/60 opacity-75'
+                  className={`bg-white border rounded-lg p-4 flex flex-col sm:flex-row items-start justify-between gap-4 ${
+                    isConfirmed ? 'border-[#E2E0DA]' : 'border-[#E2E0DA] opacity-75'
                   }`}
                 >
                   <div className="space-y-2 flex-1 min-w-0">
@@ -437,33 +437,35 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
                       <span
                         className={
                           isConfirmed
-                            ? 'text-teal-400 font-semibold uppercase'
-                            : 'text-amber-400 font-semibold uppercase'
+                            ? 'text-[#0F766E] font-semibold uppercase'
+                            : 'text-[#B45309] font-semibold uppercase'
                         }
                       >
                         {tkt.status}
                       </span>
-                      <span className="text-slate-600">·</span>
-                      <span className="text-sky-400">{tkt.id}</span>
-                      <span className="text-slate-600">·</span>
-                      <span className="text-slate-400">
+                      <span className="text-[#9CA3AF]">·</span>
+                      <span className="text-[#1D4ED8]">{tkt.id}</span>
+                      <span className="text-[#9CA3AF]">·</span>
+                      <span className="text-[#525866]">
                         {tkt.providerMode === 'live-partner' ? 'Live API' : 'Beckn Sandbox'}
                       </span>
                     </div>
 
-                    <div className="text-sm font-bold text-white truncate">{tkt.systemName}</div>
+                    <div className="text-sm font-serif font-semibold text-[#141821] truncate">
+                      {tkt.systemName}
+                    </div>
 
                     {tkt.pnrNumber && (
-                      <div className="text-xs font-mono font-semibold text-teal-300 tabular-nums">
+                      <div className="text-xs font-mono font-semibold text-[#0F766E] tabular-nums">
                         PNR {tkt.pnrNumber} · #{tkt.trainNumber} · {tkt.coachBerth}
                       </div>
                     )}
 
-                    <div className="text-xs text-slate-300">
+                    <div className="text-xs text-[#525866]">
                       {tkt.origin} → {tkt.destination}
                     </div>
 
-                    <div className="text-[11px] font-mono text-slate-400 tabular-nums">
+                    <div className="text-[11px] font-mono text-[#525866] tabular-nums">
                       ₹{tkt.fareBreakdown.totalInr.toLocaleString('en-IN')} · {tkt.passengers} pax ·{' '}
                       {tkt.travelDate ? `Date ${tkt.travelDate}` : `Valid until ${tkt.qrExpiresAtIst} IST`}
                       {tkt.refundAmountInr !== undefined
@@ -478,10 +480,10 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleRefreshTicketQr(tkt.id)}
-                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1E293B] hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                            className="min-h-[36px] px-3 py-1.5 rounded-md bg-[#F8F7F4] hover:bg-[#F3F1EC] border border-[#E2E0DA] text-xs font-medium text-[#141821] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                           >
                             <RefreshCw
-                              className={`w-3.5 h-3.5 text-sky-400 ${isBusy ? 'animate-spin' : ''}`}
+                              className={`w-3.5 h-3.5 text-[#1D4ED8] ${isBusy ? 'animate-spin' : ''}`}
                               aria-hidden="true"
                             />
                             <span>Refresh QR</span>
@@ -490,7 +492,7 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleCancelTicket(tkt.id)}
-                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-800/70 text-xs font-semibold text-rose-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                            className="min-h-[36px] px-3 py-1.5 rounded-md bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-xs font-medium text-[#B91C1C] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                           >
                             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Cancel &amp; Refund</span>
@@ -502,7 +504,7 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
 
                   <div className="flex flex-col items-center gap-1 shrink-0">
                     <UnifiedPassQrSvg seed={hashQrSeed(tkt.qrPayload)} />
-                    <span className="text-[10px] font-mono text-slate-400 tabular-nums">
+                    <span className="text-[10px] font-mono text-[#525866] tabular-nums">
                       {tkt.qrToken}
                     </span>
                   </div>
@@ -512,7 +514,7 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* Dark-Native NCMC Vault & Saved Commutes */}
+        {/* NCMC Vault & Saved Commutes */}
         <CommuterVaultBar
           activeCityId={activeCityId}
           onOpenMapCity={onOpenMapCity}
@@ -523,10 +525,10 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
         {/* Direct 2026 Official Operator Tariff Grid */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-200">
+            <h2 className="text-base font-serif font-semibold text-[#141821]">
               Official 2026 Fares &amp; Direct Portals · {activeCity.name}
             </h2>
-            <span className="text-xs font-mono text-slate-500 tabular-nums">
+            <span className="text-xs font-mono text-[#525866] tabular-nums">
               {shownTickets.length} operators
             </span>
           </div>
@@ -534,33 +536,35 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
             {shownTickets.map((ticket) => (
               <div
                 key={ticket.systemId}
-                className="bg-[#111827] border border-slate-800 rounded-xl p-5 flex flex-col justify-between space-y-4"
+                className="bg-white border border-[#E2E0DA] rounded-lg p-5 flex flex-col justify-between space-y-4"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
-                    <span className="uppercase text-sky-400">{ticket.modeLabel}</span>
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#525866]">
+                    <span className="uppercase text-[#1D4ED8] font-medium">{ticket.modeLabel}</span>
                     <span>{ticket.bookingMethod}</span>
                   </div>
-                  <h3 className="text-base font-bold text-white mt-1.5">{ticket.systemName}</h3>
+                  <h3 className="text-base font-serif font-semibold text-[#141821] mt-1.5">
+                    {ticket.systemName}
+                  </h3>
                   <div className="mt-2.5 flex items-baseline gap-2 tabular-nums">
-                    <span className="text-2xl font-mono font-bold text-white">
+                    <span className="text-2xl font-mono font-bold text-[#141821]">
                       ₹{ticket.minFareInr} – ₹{ticket.maxFareInr}
                     </span>
                     {ticket.dayPassInr && (
-                      <span className="text-xs font-mono text-teal-400">
+                      <span className="text-xs font-mono text-[#0F766E] font-medium">
                         · Day Pass ₹{ticket.dayPassInr}
                       </span>
                     )}
                   </div>
-                  <p className="mt-2 text-xs text-slate-400 leading-relaxed">
+                  <p className="mt-2 text-xs text-[#525866] leading-relaxed">
                     {ticket.smartCardDiscountNote}
                   </p>
                 </div>
-                <div className="pt-3 border-t border-slate-800 flex items-center gap-2">
+                <div className="pt-3 border-t border-[#E2E0DA] flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => onOpenBooking(ticket.cityId, ticket.systemId)}
-                    className="flex-1 min-h-[40px] px-3 py-2 rounded-lg bg-[#0EA5E9] hover:bg-[#0284C7] text-slate-950 text-xs font-bold transition-colors"
+                    className="flex-1 min-h-[40px] px-3 py-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold transition-colors"
                   >
                     Issue QR In-App
                   </button>
@@ -568,7 +572,7 @@ export const TicketsWalletWorkspace: React.FC<TicketsWalletWorkspaceProps> = ({
                     href={ticket.secondaryBookUrl || ticket.directBookUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[40px] px-3 py-2 rounded-lg bg-[#1E293B] hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap"
+                    className="min-h-[40px] px-3 py-2 rounded-md bg-[#F8F7F4] hover:bg-[#F3F1EC] border border-[#E2E0DA] text-[#141821] text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                   >
                     <span>Portal</span>
                     <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -600,24 +604,22 @@ export const DisruptionsWorkspace: React.FC<DisruptionsWorkspaceProps> = ({
   onSelectCity,
   onOpenBooking,
 }) => (
-  <div className="min-h-screen bg-[#0B1120] text-slate-100 pb-20 lg:pb-12">
+  <div className="min-h-screen bg-[#F8F7F4] text-[#141821] pb-20 lg:pb-12">
     <WorkspaceHeader
       kicker="Live Service Monitoring & 2026 Advisories"
       title="Disruptions & Alerts"
       subtitle="Track mega blocks, engineering diversions, real-time vehicle positions, and run live 2026 web-grounded fare & corridor verification."
       icon={AlertTriangle}
     />
-    <div className="p-4 sm:p-6">
-      <div className="bg-[#F8F7F4] text-[#141821] rounded-2xl border border-slate-800 py-6 shadow-xl">
-        <RealTimeNetworkStatus
-          activeCityId={activeCityId}
-          userCoords={userCoords}
-          onRequestLocate={onRequestLocate}
-          onSelectSystem={onSelectSystem}
-          onSelectCity={onSelectCity}
-          onOpenBooking={onOpenBooking}
-        />
-      </div>
+    <div className="py-6">
+      <RealTimeNetworkStatus
+        activeCityId={activeCityId}
+        userCoords={userCoords}
+        onRequestLocate={onRequestLocate}
+        onSelectSystem={onSelectSystem}
+        onSelectCity={onSelectCity}
+        onOpenBooking={onOpenBooking}
+      />
     </div>
   </div>
 );
@@ -736,14 +738,14 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#0B1120] text-slate-100 pb-20 lg:pb-12">
+    <div className="min-h-screen bg-[#F8F7F4] text-[#141821] pb-20 lg:pb-12">
       <WorkspaceHeader
         kicker="Saved Destinations · 15 City Profiles · Future Pipeline"
         title="Saved Places & Travel Planner"
         subtitle="Launch one-tap multi-modal routes to pinned hubs, plan multi-day stays within walking distance of metro stations, or browse all 15 Indian city profiles."
         icon={Bookmark}
         rightSlot={
-          <div className="flex items-center gap-1 p-1 bg-[#0B1120] border border-slate-800 rounded-lg overflow-x-auto max-w-full self-start sm:self-auto">
+          <div className="flex items-center gap-1 p-1 bg-[#F3F1EC] border border-[#E2E0DA] rounded-lg overflow-x-auto max-w-full self-start sm:self-auto">
             {(
               [
                 { id: 'pinned', label: 'Pinned Places' },
@@ -758,8 +760,8 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
                 onClick={() => setSubTab(tab.id)}
                 className={`min-h-[36px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
                   subTab === tab.id
-                    ? 'bg-sky-500 text-slate-950 font-semibold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#1D4ED8] text-white font-semibold'
+                    : 'text-[#525866] hover:text-[#141821]'
                 }`}
               >
                 {tab.label}
@@ -769,26 +771,26 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
         }
       />
 
-      <div className="p-4 sm:p-6">
+      <div className={subTab === 'pinned' ? 'p-4 sm:p-6' : 'py-6'}>
         {subTab === 'pinned' ? (
           <div className="space-y-6 max-w-6xl">
             {/* Quick Add Pinned Place Form */}
             <form
               onSubmit={handleAddCustomPlace}
-              className="bg-[#111827] border border-slate-800 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
+              className="bg-white border border-[#E2E0DA] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
             >
               <div className="sm:col-span-4">
-                <label className="block text-xs text-slate-400 mb-1">Pin Label</label>
+                <label className="block text-xs text-[#525866] mb-1">Pin Label</label>
                 <input
                   type="text"
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
                   placeholder="e.g. Tech Park, University, Gym"
-                  className="w-full min-h-[40px] px-3 bg-[#1E293B] border border-slate-700 focus:border-sky-500 rounded-lg text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                  className="w-full min-h-[40px] px-3 bg-[#F8F7F4] border border-[#E2E0DA] focus:border-[#1D4ED8] rounded-md text-xs text-[#141821] placeholder:text-[#6B7280] focus:outline-none"
                 />
               </div>
               <div className="sm:col-span-5">
-                <label className="block text-xs text-slate-400 mb-1">
+                <label className="block text-xs text-[#525866] mb-1">
                   Nearest Station / Address ({shortCity})
                 </label>
                 <input
@@ -796,13 +798,13 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
                   value={newAddress}
                   onChange={(e) => setNewAddress(e.target.value)}
                   placeholder="e.g. Indiranagar Metro Gate 2"
-                  className="w-full min-h-[40px] px-3 bg-[#1E293B] border border-slate-700 focus:border-sky-500 rounded-lg text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                  className="w-full min-h-[40px] px-3 bg-[#F8F7F4] border border-[#E2E0DA] focus:border-[#1D4ED8] rounded-md text-xs text-[#141821] placeholder:text-[#6B7280] focus:outline-none"
                 />
               </div>
               <div className="sm:col-span-3">
                 <button
                   type="submit"
-                  className="w-full min-h-[40px] px-4 py-2 rounded-lg bg-[#0EA5E9] hover:bg-[#0284C7] text-slate-950 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+                  className="w-full min-h-[40px] px-4 py-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                   <span>Pin Destination</span>
@@ -827,11 +829,11 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
                 return (
                   <div
                     key={place.id}
-                    className="bg-[#111827] border border-slate-800 hover:border-sky-500/50 rounded-xl p-4 flex flex-col justify-between space-y-4 transition-colors"
+                    className="bg-white border border-[#E2E0DA] hover:border-[#1D4ED8] rounded-lg p-4 flex flex-col justify-between space-y-4 transition-colors"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-500/35 flex items-center justify-center text-sky-400">
+                        <div className="w-9 h-9 rounded-md bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center text-[#1D4ED8]">
                           <Icon className="w-4 h-4" aria-hidden="true" />
                         </div>
                         {place.category === 'custom' && (
@@ -841,15 +843,17 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
                               setCustomPlaces((prev) => prev.filter((p) => p.id !== place.id))
                             }
                             aria-label={`Delete ${place.label}`}
-                            className="p-1.5 text-slate-500 hover:text-rose-400 rounded-md"
+                            className="p-1.5 text-[#6B7280] hover:text-[#B91C1C] rounded-md transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
                       <div>
-                        <h3 className="text-sm font-bold text-white">{place.label}</h3>
-                        <p className="text-xs text-slate-400 mt-0.5 line-clamp-2">
+                        <h3 className="text-sm font-serif font-semibold text-[#141821]">
+                          {place.label}
+                        </h3>
+                        <p className="text-xs text-[#525866] mt-0.5 line-clamp-2">
                           {place.address}
                         </p>
                       </div>
@@ -864,7 +868,7 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
                           `${place.label} (${place.address})`
                         )
                       }
-                      className="w-full min-h-[38px] px-3 py-2 rounded-lg bg-[#1E293B] hover:bg-[#0EA5E9] text-slate-100 hover:text-slate-950 border border-slate-700 hover:border-sky-400 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                      className="w-full min-h-[38px] px-3 py-2 rounded-md bg-[#F8F7F4] hover:bg-[#1D4ED8] text-[#141821] hover:text-white border border-[#E2E0DA] hover:border-[#1D4ED8] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <Navigation className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Route Here →</span>
@@ -875,7 +879,7 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
             </div>
           </div>
         ) : (
-          <div className="bg-[#F8F7F4] text-[#141821] rounded-2xl border border-slate-800 py-4 shadow-xl">
+          <>
             {subTab === 'planner' && (
               <TripPlannerView
                 activeCityId={activeCityId}
@@ -901,7 +905,7 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
                 onSelectSystem={onSelectSystem}
               />
             )}
-          </div>
+          </>
         )}
       </div>
     </div>
@@ -927,26 +931,24 @@ export const SystemMapWorkspace: React.FC<SystemMapWorkspaceProps> = ({
   onSelectSystemProfile,
   onOpenBooking,
 }) => (
-  <div className="min-h-screen bg-[#0B1120] text-slate-100 pb-20 lg:pb-12">
+  <div className="min-h-screen bg-[#F8F7F4] text-[#141821] pb-20 lg:pb-12">
     <WorkspaceHeader
       kicker="OpenStreetMap · OpenRailwayMap · Station Accessibility Audits"
       title="National System Map"
       subtitle="Inspect full corridor alignments across all 15 Indian transit cities, toggle OpenRailwayMap track layers, and log live elevator/escalator/crowd station audits."
       icon={MapIcon}
     />
-    <div className="p-4 sm:p-6">
-      <div className="bg-[#F8F7F4] text-[#141821] rounded-2xl border border-slate-800 py-4 shadow-xl">
-        <InteractiveMapView
-          key={`${mapCityId ?? 'india'}-${mapStationId ?? 'none'}`}
-          initialCityId={mapCityId}
-          initialStationId={mapStationId}
-          userCoords={userCoords}
-          onRequestLocate={onRequestLocate}
-          onSelectCityProfile={onSelectCityProfile}
-          onSelectSystemProfile={onSelectSystemProfile}
-          onOpenBooking={onOpenBooking}
-        />
-      </div>
+    <div className="py-6">
+      <InteractiveMapView
+        key={`${mapCityId ?? 'india'}-${mapStationId ?? 'none'}`}
+        initialCityId={mapCityId}
+        initialStationId={mapStationId}
+        userCoords={userCoords}
+        onRequestLocate={onRequestLocate}
+        onSelectCityProfile={onSelectCityProfile}
+        onSelectSystemProfile={onSelectSystemProfile}
+        onOpenBooking={onOpenBooking}
+      />
     </div>
   </div>
 );
@@ -999,7 +1001,7 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#0B1120] text-slate-100 pb-20 lg:pb-12">
+    <div className="min-h-screen bg-[#F8F7F4] text-[#141821] pb-20 lg:pb-12">
       <WorkspaceHeader
         kicker="Commuter Preferences · ₹0 Open Live Stack · Unified API Gateway"
         title="Settings & Unified API Gateway"
@@ -1009,22 +1011,22 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
 
       <div className="p-4 sm:p-6 max-w-5xl space-y-5">
         {/* Read-Only ₹0 Free Open Transit Live Stack */}
-        <div className="bg-[#111827] border border-teal-500/35 rounded-xl p-5 space-y-4">
+        <div className="bg-white border border-[#E2E0DA] rounded-lg p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="flex items-center gap-2 text-xs font-mono uppercase text-teal-400">
+              <div className="flex items-center gap-2 text-xs font-mono uppercase text-[#0F766E]">
                 <Globe className="w-4 h-4" aria-hidden="true" />
                 <span>₹0 Free Zero-Key Open Transit Stack</span>
               </div>
-              <h2 className="text-base font-bold text-white mt-1">
+              <h2 className="text-base font-serif font-semibold text-[#141821] mt-1">
                 100% Free Live Maps, Geocoding &amp; Street Routing — Zero Extra Keys
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-[#525866] mt-0.5">
                 Every core feature works completely free out of the box with no third-party API keys required (only the built-in Gemini key is used for live 5-digit train &amp; 2026 fare web grounding).
               </p>
             </div>
             {freeLiveStatus && (
-              <span className="text-xs font-mono text-teal-300 tabular-nums">
+              <span className="text-xs font-mono font-medium text-[#0F766E] tabular-nums">
                 ₹0 / mo · No Extra Keys · {freeLiveStatus.generatedAtIst} IST
               </span>
             )}
@@ -1034,11 +1036,13 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
             {(freeLiveStatus?.services ?? []).map((svc) => (
               <div
                 key={svc.id}
-                className="bg-[#0B1120] border border-slate-800 rounded-lg p-3.5 space-y-1.5"
+                className="bg-[#F8F7F4] border border-[#E2E0DA] rounded-md p-3.5 space-y-1.5"
               >
-                <div className="text-xs font-semibold text-white">{svc.name}</div>
-                <div className="text-[11px] font-mono text-teal-400">{svc.statusLabel}</div>
-                <div className="text-[10px] font-mono text-slate-500">
+                <div className="text-xs font-semibold text-[#141821]">{svc.name}</div>
+                <div className="text-[11px] font-mono text-[#0F766E] font-medium">
+                  {svc.statusLabel}
+                </div>
+                <div className="text-[10px] font-mono text-[#6B7280]">
                   Zero-key open service · Active out of the box
                 </div>
               </div>
@@ -1047,22 +1051,22 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
         </div>
 
         {/* Read-Only Built-In Ticketing & Rail Control Engine + Future Milestone Note */}
-        <div className="bg-[#111827] border border-slate-800 rounded-xl p-5 space-y-4">
+        <div className="bg-white border border-[#E2E0DA] rounded-lg p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="flex items-center gap-2 text-xs font-mono uppercase text-sky-400">
+              <div className="flex items-center gap-2 text-xs font-mono uppercase text-[#1D4ED8]">
                 <Server className="w-4 h-4" aria-hidden="true" />
                 <span>Built-In Unified Transit &amp; Rail Control Engine</span>
               </div>
-              <h2 className="text-base font-bold text-white mt-1">
+              <h2 className="text-base font-serif font-semibold text-[#141821] mt-1">
                 Active In-App Engines (Only Built-In Gemini Key Used)
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-[#525866] mt-0.5">
                 Ticketing, seat availability, PNR tracking, and cancellations run natively inside TransitGo with zero paid keys. Direct B2B operator API keys are planned as a future milestone.
               </p>
             </div>
             {gatewayStatus && (
-              <span className="text-xs font-mono text-teal-300 tabular-nums">
+              <span className="text-xs font-mono font-medium text-[#0F766E] tabular-nums">
                 {gatewayStatus.activeTicketsCount} active passes · {gatewayStatus.generatedAtIst} IST
               </span>
             )}
@@ -1072,35 +1076,37 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
             {(gatewayStatus?.providers ?? []).map((provider) => (
               <div
                 key={provider.id}
-                className="bg-[#0B1120] border border-slate-800 rounded-lg p-3.5 space-y-2"
+                className="bg-[#F8F7F4] border border-[#E2E0DA] rounded-md p-3.5 space-y-2"
               >
-                <div className="text-xs font-semibold text-white">{provider.name}</div>
-                <div className="text-[11px] font-mono text-teal-400">
+                <div className="text-xs font-semibold text-[#141821]">{provider.name}</div>
+                <div className="text-[11px] font-mono text-[#0F766E] font-medium">
                   {provider.statusLabel}
                 </div>
-                <div className="text-[11px] text-slate-400">
+                <div className="text-[11px] text-[#525866]">
                   {provider.capabilities.join(' · ')}
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <div className="pt-3 border-t border-[#E2E0DA] flex flex-wrap items-center justify-between gap-2 text-xs text-[#525866]">
             <span>
-              <strong className="text-slate-200">Future Milestone:</strong> Direct B2B operator API keys (IRCTC PSP, ONDC Production BAP, and Regional GTFS-RT Feeds) will plug straight into the existing adapters when ready.
+              <strong className="text-[#141821]">Future Milestone:</strong> Direct B2B operator API keys (IRCTC PSP, ONDC Production BAP, and Regional GTFS-RT Feeds) will plug straight into the existing adapters when ready.
             </span>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Language Switcher Card */}
-          <div className="bg-[#111827] border border-slate-800 rounded-xl p-5 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-mono uppercase text-sky-400">
+          <div className="bg-white border border-[#E2E0DA] rounded-lg p-5 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-mono uppercase text-[#1D4ED8]">
               <Globe className="w-4 h-4" aria-hidden="true" />
               <span>Regional Indian Languages</span>
             </div>
-            <h2 className="text-base font-bold text-white">Interface Language</h2>
-            <p className="text-xs text-slate-400">
+            <h2 className="text-base font-serif font-semibold text-[#141821]">
+              Interface Language
+            </h2>
+            <p className="text-xs text-[#525866]">
               Switch key TransitGo &amp; India Transit Atlas labels across 8 Indian languages.
             </p>
             <div className="grid grid-cols-2 gap-2 pt-1">
@@ -1111,14 +1117,14 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
                     key={item.code}
                     type="button"
                     onClick={() => setLang(item.code as SupportedLang)}
-                    className={`min-h-[38px] px-3 py-2 rounded-lg border text-xs font-medium flex items-center justify-between transition-colors ${
+                    className={`min-h-[38px] px-3 py-2 rounded-md border text-xs font-medium flex items-center justify-between transition-colors ${
                       active
-                        ? 'bg-sky-500/20 border-sky-400 text-sky-200'
-                        : 'bg-[#1E293B] border-slate-700 text-slate-300 hover:text-white'
+                        ? 'bg-[#EFF6FF] border-[#1D4ED8] text-[#1D4ED8] font-semibold'
+                        : 'bg-[#F8F7F4] border-[#E2E0DA] text-[#525866] hover:text-[#141821] hover:border-[#C7C4BC]'
                     }`}
                   >
                     <span>{item.nativeLabel}</span>
-                    {active && <Check className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />}
+                    {active && <Check className="w-3.5 h-3.5 text-[#1D4ED8]" aria-hidden="true" />}
                   </button>
                 );
               })}
@@ -1126,24 +1132,24 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
           </div>
 
           {/* Offline PWA & Commuter Profile */}
-          <div className="bg-[#111827] border border-slate-800 rounded-xl p-5 flex flex-col justify-between space-y-4">
+          <div className="bg-white border border-[#E2E0DA] rounded-lg p-5 flex flex-col justify-between space-y-4">
             <div className="space-y-3">
-              <div className="flex items-center gap-2 text-xs font-mono uppercase text-teal-400">
+              <div className="flex items-center gap-2 text-xs font-mono uppercase text-[#0F766E]">
                 <BarChart3 className="w-4 h-4" aria-hidden="true" />
                 <span>App Install &amp; Profile</span>
               </div>
-              <div className="flex items-center gap-3 p-3 bg-[#1E293B] border border-slate-700 rounded-lg">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-sky-500 to-teal-400 text-slate-950 font-bold text-sm flex items-center justify-center">
+              <div className="flex items-center gap-3 p-3 bg-[#F8F7F4] border border-[#E2E0DA] rounded-md">
+                <div className="w-10 h-10 rounded-full bg-[#1D4ED8] text-white font-semibold text-sm flex items-center justify-center shrink-0">
                   AX
                 </div>
                 <div>
-                  <div className="text-sm font-bold text-white">Alex</div>
-                  <div className="text-xs text-slate-400">
+                  <div className="text-sm font-semibold text-[#141821]">Alex</div>
+                  <div className="text-xs text-[#525866]">
                     Unified NCMC Commuter · Local-first storage active
                   </div>
                 </div>
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-[#525866] leading-relaxed">
                 Install TransitGo as a standalone Progressive Web App with cached OpenStreetMap tiles and offline service advisories.
               </p>
             </div>
@@ -1152,9 +1158,9 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
               <button
                 type="button"
                 onClick={() => setShowRegistry((v) => !v)}
-                className="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#1E293B] hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-100 inline-flex items-center gap-2"
+                className="min-h-[40px] px-3.5 py-2 rounded-md bg-[#F8F7F4] hover:bg-[#F3F1EC] border border-[#E2E0DA] text-xs font-medium text-[#141821] inline-flex items-center gap-2 transition-colors"
               >
-                <Database className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+                <Database className="w-3.5 h-3.5 text-[#1D4ED8]" aria-hidden="true" />
                 <span>
                   {showRegistry ? 'Hide Open Data Registry' : 'Open GeoJSON / CSV Registry'}
                 </span>
@@ -1164,7 +1170,7 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
         </div>
 
         {showRegistry && (
-          <div className="bg-[#F8F7F4] text-[#141821] rounded-2xl border border-slate-800 py-6 shadow-xl">
+          <div className="pt-2">
             <ResearchHistoryRegistryView onSelectCity={onSelectCity} />
           </div>
         )}

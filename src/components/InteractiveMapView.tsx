@@ -11,8 +11,10 @@ import {
   Train,
 } from 'lucide-react';
 import { useTransitData } from '../context/TransitDataContext';
+import { useOsmMetroTracks } from '../hooks/useOsmMetroTracks';
 import { LiveTransitVehicle, ModeId, Station, TransitLine } from '../types/transit';
 import { findNearestCity, findNearestStations } from '../utils/geoLocation';
+import { OsmMetroLine, traceRealOsmMetroLeg } from '../utils/osmMetroLines';
 import { ActiveMultiModalRoute, MultiModalRouteCard } from './MultiModalRouteCard';
 import { OpenMapMarker, OpenMapPolyline, OpenSourceMap } from './OpenSourceMap';
 import { StationAuditWidget } from './StationAuditWidget';
@@ -67,6 +69,9 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
     () => (selectedCityId ? cities.find((c) => c.id === selectedCityId) ?? null : null),
     [cities, selectedCityId]
   );
+
+  // Live accurate OpenStreetMap Overpass metro / monorail / RRTS track geometries
+  const osmMetro = useOsmMetroTracks(selectedCity?.id);
 
   // Fetch live vehicles for selected city or national preview
   useEffect(() => {
@@ -137,6 +142,23 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
     [selectedCity, hotels, showHotels]
   );
 
+  // Filter live OpenStreetMap metro tracks by active mode & operational toggles
+  const visibleOsmMetroLines = useMemo<OsmMetroLine[]>(() => {
+    if (!selectedCity || osmMetro.lines.length === 0) return [];
+    const allowMetro = modeFilter === 'all' || modeFilter === 'metro-rail';
+    const allowMono = modeFilter === 'all' || modeFilter === 'monorail-light-rail';
+    return osmMetro.lines.filter((line) => {
+      if (line.mode === 'monorail' || line.mode === 'light_rail') {
+        if (!allowMono) return false;
+      } else if (!allowMetro) {
+        return false;
+      }
+      if (line.status === 'Operational' && !showOperational) return false;
+      if (line.status === 'Under Construction' && !showConstruction) return false;
+      return true;
+    });
+  }, [selectedCity, osmMetro.lines, modeFilter, showOperational, showConstruction]);
+
   // Build Open-Source Leaflet Polylines
   const mapPolylines: OpenMapPolyline[] = useMemo(() => {
     if (!selectedCity) {
@@ -149,58 +171,105 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
         weight: tr.trainType === 'Vande Bharat' ? 3.5 : 2.5,
         dashArray: tr.trainType === 'Rajdhani' || tr.trainType === 'Duronto' ? '6 4' : undefined,
         opacity: 0.78,
+        layerRole: 'network',
         label: `${tr.trainNumber} ${tr.trainName}`,
         sublabel: `${tr.fromStation} → ${tr.toStation} (${tr.durationLabel} · From ₹${tr.faresInr[0]?.priceInr})`,
       }));
     }
 
-    const baseLines: OpenMapPolyline[] = cityLines.map((line) => {
+    const baseLines: OpenMapPolyline[] = [];
+    const hasRealOsmMetro = visibleOsmMetroLines.length > 0;
+
+    // 1. Real OpenStreetMap metro / monorail / RRTS tracks directly aligned over map rails
+    if (hasRealOsmMetro) {
+      for (const line of visibleOsmMetroLines) {
+        const isSelected = selectedLineId === line.id;
+        const isDimmed = Boolean(selectedLineId && !isSelected);
+        const isUC = line.status === 'Under Construction';
+        baseLines.push({
+          id: line.id,
+          segments: line.segments,
+          color: line.colorHex,
+          weight: isSelected ? 6.5 : 4.2,
+          dashArray: isUC ? '8 6' : undefined,
+          opacity: isDimmed ? 0.34 : 0.94,
+          layerRole: 'network',
+          label: `${line.shortCode} • ${line.name}`,
+          sublabel: `${line.operator ? `${line.operator} · ` : ''}${line.status} · Accurate OpenStreetMap track alignment`,
+          onClick: () => setSelectedLineId((prev) => (prev === line.id ? null : line.id)),
+        });
+      }
+    }
+
+    // 2. Non-metro curated corridors (Suburban Rail, BRTS, Water Metro) OR fallback when OSM has no metro tracks
+    for (const line of cityLines) {
+      const sys = systems.find((s) => s.id === line.systemId);
+      const isMetroMode = sys?.modeId === 'metro-rail' || sys?.modeId === 'monorail-light-rail';
+      if (hasRealOsmMetro && isMetroMode) continue;
+
       const isUC = line.status === 'Under Construction' || line.status === 'Partially Operational';
-      return {
+      const isSelected = selectedLineId === line.id;
+      const isDimmed = Boolean(selectedLineId && !isSelected);
+      baseLines.push({
         id: line.id,
         coordinates: line.coordinatesPath,
         color: line.colorHex,
-        weight: selectedLineId === line.id ? 6 : 4.5,
+        weight: isSelected ? 6 : 4,
         dashArray: line.status === 'Under Construction' ? '8 6' : isUC ? '10 4' : undefined,
+        opacity: isDimmed ? 0.35 : 0.88,
+        layerRole: 'network',
         label: line.name,
         sublabel: `${line.startStation} → ${line.terminalStation} (${line.lengthKm} km · ${line.status})`,
-        onClick: () => setSelectedLineId(line.id),
-      };
-    });
+        onClick: () => setSelectedLineId((prev) => (prev === line.id ? null : line.id)),
+      });
+    }
 
     if (activeRoute && activeRoute.origin.cityId === selectedCity.id) {
+      const originPt: [number, number] = [activeRoute.origin.latitude, activeRoute.origin.longitude];
+      const destPt: [number, number] = [activeRoute.destination.latitude, activeRoute.destination.longitude];
+
       if (activeRoute.accessCoords) {
         baseLines.push({
           id: 'mm-access-leg',
-          coordinates: [
-            activeRoute.accessCoords,
-            [activeRoute.origin.latitude, activeRoute.origin.longitude],
-          ],
+          coordinates: [activeRoute.accessCoords, originPt],
           color: '#0F766E',
           weight: 4,
           dashArray: '4 6',
           opacity: 0.95,
+          layerRole: 'route',
           label: `Access Leg → ${activeRoute.origin.name}`,
           sublabel: 'GPS access leg to origin station',
         });
       }
+
+      const traced = traceRealOsmMetroLeg(osmMetro.lines, originPt, destPt);
       baseLines.push({
         id: 'mm-transit-leg',
-        coordinates: [
-          [activeRoute.origin.latitude, activeRoute.origin.longitude],
-          [activeRoute.destination.latitude, activeRoute.destination.longitude],
-        ],
-        color: '#059669',
+        coordinates: traced ? traced.coordinates : [originPt, destPt],
+        color: traced ? traced.line.colorHex : '#059669',
         weight: 6,
-        dashArray: '10 6',
-        opacity: 0.96,
-        label: `Door-to-Door Route: ${activeRoute.origin.name} → ${activeRoute.destination.name}`,
+        dashArray: traced ? undefined : '10 6',
+        opacity: 0.98,
+        layerRole: 'route',
+        label: traced
+          ? `${traced.line.shortCode} • ${activeRoute.origin.name} → ${activeRoute.destination.name}`
+          : `Door-to-Door Route: ${activeRoute.origin.name} → ${activeRoute.destination.name}`,
         sublabel: `${activeRoute.distanceKm} km · ${activeRoute.totalMinutes} min · ₹${activeRoute.fareInr}`,
       });
     }
 
     return baseLines;
-  }, [selectedCity, showIndianRailways, indianRailways, cityLines, selectedLineId, activeRoute]);
+  }, [
+    selectedCity,
+    showIndianRailways,
+    indianRailways,
+    visibleOsmMetroLines,
+    cityLines,
+    systems,
+    selectedLineId,
+    activeRoute,
+    osmMetro.lines,
+  ]);
 
   // Build Open-Source Leaflet Markers
   const mapMarkers: OpenMapMarker[] = useMemo(() => {
@@ -330,6 +399,11 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
   const selectedLine: TransitLine | null = useMemo(
     () => (selectedLineId ? lines.find((l) => l.id === selectedLineId) ?? null : null),
     [lines, selectedLineId]
+  );
+
+  const selectedOsmLine: OsmMetroLine | null = useMemo(
+    () => (selectedLineId ? visibleOsmMetroLines.find((l) => l.id === selectedLineId) ?? null : null),
+    [visibleOsmMetroLines, selectedLineId]
   );
 
   const activeCitySystems = useMemo(
@@ -491,6 +565,63 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
             heightClass="h-[460px] sm:h-[560px]"
           />
 
+          {/* Official Metro Lines Legend (Live Accurate OpenStreetMap Track Geometry) */}
+          {selectedCity && (
+            <div className="px-4 py-3 bg-white border-t border-[#E2E0DA] space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[#141821]">
+                  {selectedCity.name} Metro &amp; Rail Lines
+                  {visibleOsmMetroLines.length > 0 && (
+                    <span className="ml-2 font-mono text-[11px] font-normal text-[#0F766E]">
+                      · {visibleOsmMetroLines.length} accurate OSM tracks loaded
+                    </span>
+                  )}
+                  {osmMetro.loading && (
+                    <span className="ml-2 font-mono text-[11px] font-normal text-[#525866]">
+                      · Syncing OpenStreetMap track geometry…
+                    </span>
+                  )}
+                </span>
+                {selectedLineId && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLineId(null)}
+                    className="text-[11px] font-medium text-[#1D4ED8] hover:underline"
+                  >
+                    Show all lines
+                  </button>
+                )}
+              </div>
+
+              {visibleOsmMetroLines.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {visibleOsmMetroLines.map((line) => {
+                    const active = selectedLineId === line.id;
+                    return (
+                      <button
+                        key={line.id}
+                        type="button"
+                        onClick={() => setSelectedLineId((prev) => (prev === line.id ? null : line.id))}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded-md border transition-colors ${
+                          active
+                            ? 'bg-[#141821] text-white border-[#141821] font-semibold'
+                            : 'bg-[#F8F7F4] text-[#141821] border-[#E2E0DA] hover:border-[#141821]'
+                        }`}
+                      >
+                        <span
+                          className="w-3 h-1.5 rounded-sm shrink-0"
+                          style={{ backgroundColor: line.colorHex }}
+                        />
+                        <span className="font-mono text-[10px] opacity-80">{line.shortCode}</span>
+                        <span>{line.name.replace(/\s*\([^)]*\)$/, '')}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="px-4 py-3 bg-[#F8F7F4] border-t border-[#E2E0DA] flex flex-wrap items-center justify-between gap-3 text-xs text-[#525866]">
             <div className="flex flex-wrap items-center gap-4">
               <span className="inline-flex items-center gap-1.5">
@@ -510,7 +641,7 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
                 <span>H Station-Walk Hotel</span>
               </span>
             </div>
-            <span className="font-mono text-[11px]">Powered by Leaflet & OpenStreetMap</span>
+            <span className="font-mono text-[11px]">Powered by Leaflet &amp; OpenStreetMap Overpass</span>
           </div>
         </div>
 
@@ -711,8 +842,32 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
                 </div>
               )}
 
-              {/* Selected Line Inspector */}
-              {selectedLine && (
+              {/* Selected Line Inspector (OSM Live Track or Curated Corridor) */}
+              {selectedOsmLine && (
+                <div className="bg-white border border-[#E2E0DA] rounded-xl p-5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 text-xs font-mono text-[#525866]">
+                      <span
+                        className="w-3.5 h-2 rounded-sm inline-block"
+                        style={{ backgroundColor: selectedOsmLine.colorHex }}
+                      />
+                      <span>{selectedOsmLine.shortCode} · Live OSM Track</span>
+                    </span>
+                    <StatusLabel status={selectedOsmLine.status} />
+                  </div>
+                  <h3 className="text-base font-serif font-semibold text-[#141821]">
+                    {selectedOsmLine.name}
+                  </h3>
+                  {selectedOsmLine.operator && (
+                    <p className="text-xs text-[#525866]">Operator: {selectedOsmLine.operator}</p>
+                  )}
+                  <div className="text-xs font-mono tabular-nums text-[#525866]">
+                    {selectedOsmLine.wayCount} OSM track ways · {selectedOsmLine.pointCount} alignment vertices · {selectedOsmLine.colorHex}
+                  </div>
+                </div>
+              )}
+
+              {selectedLine && !selectedOsmLine && (
                 <div className="bg-white border border-[#E2E0DA] rounded-xl p-5 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-mono text-[#525866]">Corridor Specification</span>

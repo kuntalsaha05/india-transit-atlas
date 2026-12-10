@@ -1,4 +1,11 @@
 import express, { Router } from 'express';
+import fs from 'fs';
+import path from 'path';
+import {
+  OSM_METRO_CITY_BBOXES,
+  OsmMetroLinesResponse,
+  fetchOsmMetroLinesForCity,
+} from '../utils/osmMetroLines';
 
 export interface GeocodePlaceResult {
   id: string;
@@ -60,6 +67,7 @@ interface CacheEntry<T> {
 
 const geocodeCache = new Map<string, CacheEntry<GeocodePlaceResult[]>>();
 const routeCache = new Map<string, CacheEntry<OsrmRouteResult>>();
+const osmMetroCache = new Map<string, CacheEntry<OsmMetroLinesResponse>>();
 let gtfsRtCache: CacheEntry<DecodedGtfsRtVehicle[]> | null = null;
 
 function pruneCache<T>(map: Map<string, CacheEntry<T>>, maxEntries = 120) {
@@ -648,6 +656,52 @@ export function createFreeOpenTransitRouter(): Router {
       reason: result.reason,
       vehicles: result.vehicles,
     });
+  });
+
+  // 5. Real OpenStreetMap Metro / Monorail / RRTS Track Geometries (Overpass API, ₹0 zero-key)
+  router.get('/osm-metro-lines', async (req, res) => {
+    const cityId = sanitizeLabel(req.query.cityId, 32).toLowerCase();
+    if (!cityId || !Object.prototype.hasOwnProperty.call(OSM_METRO_CITY_BBOXES, cityId)) {
+      res.status(400).json({
+        error: 'Valid allowlisted Indian metro cityId is required.',
+        allowedCities: Object.keys(OSM_METRO_CITY_BBOXES),
+      });
+      return;
+    }
+
+    const cached = osmMetroCache.get(cityId);
+    if (cached && cached.expiresAt > Date.now()) {
+      res.json({ ...cached.value, cached: true });
+      return;
+    }
+
+    // Fast-path: check verified OpenStreetMap track snapshot on disk first (strictly allowlisted cityId)
+    const snapshotPath = path.resolve(process.cwd(), 'public', 'data', 'osm-metro', `${cityId}.json`);
+    if (fs.existsSync(snapshotPath)) {
+      try {
+        const snap = JSON.parse(fs.readFileSync(snapshotPath, 'utf-8')) as OsmMetroLinesResponse;
+        if (Array.isArray(snap.lines) && snap.lines.length > 0) {
+          osmMetroCache.set(cityId, {
+            expiresAt: Date.now() + 12 * 60 * 60 * 1000,
+            value: snap,
+          });
+          res.json({ ...snap, cached: true });
+          return;
+        }
+      } catch {
+        // Fall through to live Overpass query
+      }
+    }
+
+    const result = await fetchOsmMetroLinesForCity(cityId);
+    if (result.lines.length > 0) {
+      // Cache accurate OSM metro track geometries for 12 hours
+      osmMetroCache.set(cityId, {
+        expiresAt: Date.now() + 12 * 60 * 60 * 1000,
+        value: result,
+      });
+    }
+    res.json(result);
   });
 
   return router;

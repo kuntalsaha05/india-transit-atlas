@@ -52,20 +52,20 @@ const InlineTicketQr: React.FC<{ payload: string }> = ({ payload }) => {
   return (
     <svg
       viewBox="0 0 104 104"
-      className="w-24 h-24 rounded-lg bg-white p-1.5 shrink-0"
+      className="w-24 h-24 rounded-md bg-white border border-[#E2E0DA] p-1.5 shrink-0"
       aria-label="Issued Ticket QR Code"
     >
-      <rect x="6" y="6" width="24" height="24" rx="3" fill="#0B1120" />
+      <rect x="6" y="6" width="24" height="24" rx="3" fill="#141821" />
       <rect x="10" y="10" width="16" height="16" rx="1.5" fill="#FFFFFF" />
-      <rect x="14" y="14" width="8" height="8" rx="1" fill="#0B1120" />
+      <rect x="14" y="14" width="8" height="8" rx="1" fill="#141821" />
 
-      <rect x="74" y="6" width="24" height="24" rx="3" fill="#0B1120" />
+      <rect x="74" y="6" width="24" height="24" rx="3" fill="#141821" />
       <rect x="78" y="10" width="16" height="16" rx="1.5" fill="#FFFFFF" />
-      <rect x="82" y="14" width="8" height="8" rx="1" fill="#0B1120" />
+      <rect x="82" y="14" width="8" height="8" rx="1" fill="#141821" />
 
-      <rect x="6" y="74" width="24" height="24" rx="3" fill="#0B1120" />
+      <rect x="6" y="74" width="24" height="24" rx="3" fill="#141821" />
       <rect x="10" y="78" width="16" height="16" rx="1.5" fill="#FFFFFF" />
-      <rect x="14" y="82" width="8" height="8" rx="1" fill="#0B1120" />
+      <rect x="14" y="82" width="8" height="8" rx="1" fill="#141821" />
 
       {cells.map((pt, i) => (
         <rect
@@ -75,7 +75,7 @@ const InlineTicketQr: React.FC<{ payload: string }> = ({ payload }) => {
           width="6"
           height="6"
           rx="1"
-          fill="#0B1120"
+          fill="#141821"
         />
       ))}
     </svg>
@@ -399,27 +399,27 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-[#141821]/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Unified In-App Ticket & Indian Railways Booking"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-2xl bg-[#0F172A] border border-slate-700/90 rounded-t-2xl sm:rounded-xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col text-slate-100"
+        className="w-full sm:max-w-2xl bg-white border border-[#E2E0DA] rounded-t-2xl sm:rounded-xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col text-[#141821]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
-        <div className="px-5 py-4 bg-[#111827] border-b border-slate-800 flex items-center justify-between gap-4">
+        <div className="px-5 py-4 bg-white border-b border-[#E2E0DA] flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-500/40 flex items-center justify-center shrink-0">
-              <Ticket className="w-5 h-5 text-sky-400" aria-hidden="true" />
+            <div className="w-9 h-9 rounded-md bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center shrink-0">
+              <Ticket className="w-5 h-5 text-[#1D4ED8]" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-white leading-tight">
+              <h2 className="text-base sm:text-lg font-serif font-semibold text-[#141821] leading-tight">
                 Unified In-App Ticketing &amp; Rail Control API
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#525866]">
                 Quote, issue AFC/ONDC QR passes, check Indian Railways seats &amp; book PNRs without leaving TransitGo
               </p>
             </div>
@@ -427,7 +427,7 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-md text-[#525866] hover:text-[#141821] hover:bg-[#F3F1EC] transition-colors"
             aria-label="Close ticket booking"
           >
             <X className="w-5 h-5" />
@@ -435,7 +435,7 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
         </div>
 
         {/* Mode Switcher */}
-        <div className="px-5 pt-2.5 border-b border-slate-800 flex items-center gap-2 bg-[#0B1120] overflow-x-auto dark-scroll">
+        <div className="px-5 pt-2.5 border-b border-[#E2E0DA] flex items-center gap-2 bg-[#F8F7F4] overflow-x-auto">
           <button
             type="button"
             onClick={() => {
@@ -445,8 +445,8 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
             }}
             className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
               bookingTab === 'urban'
-                ? 'border-sky-400 text-sky-300'
-                : 'border-transparent text-slate-400 hover:text-slate-100'
+                ? 'border-[#1D4ED8] text-[#1D4ED8]'
+                : 'border-transparent text-[#525866] hover:text-[#141821]'
             }`}
           >
             Metro · Suburban · City Bus
@@ -460,8 +460,8 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
             }}
             className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
               bookingTab === 'ondc'
-                ? 'border-teal-400 text-teal-300'
-                : 'border-transparent text-slate-400 hover:text-slate-100'
+                ? 'border-[#0F766E] text-[#0F766E]'
+                : 'border-transparent text-[#525866] hover:text-[#141821]'
             }`}
           >
             ONDC Beckn QR API
@@ -475,8 +475,8 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
             }}
             className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
               bookingTab === 'railways'
-                ? 'border-sky-400 text-sky-300'
-                : 'border-transparent text-slate-400 hover:text-slate-100'
+                ? 'border-[#1D4ED8] text-[#1D4ED8]'
+                : 'border-transparent text-[#525866] hover:text-[#141821]'
             }`}
           >
             Indian Railways (103 Trains · Instant PNR)
@@ -484,83 +484,85 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
         </div>
 
         {/* Scrollable Body */}
-        <div className="p-5 overflow-y-auto dark-scroll space-y-5 flex-1">
+        <div className="p-5 overflow-y-auto space-y-5 flex-1 bg-white">
           {bookingError && (
-            <div className="p-3 bg-rose-950/50 border border-rose-800/70 rounded-lg text-xs text-rose-200 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" aria-hidden="true" />
+            <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-md text-xs text-[#991B1B] flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-[#B91C1C]" aria-hidden="true" />
               <span>{bookingError}</span>
             </div>
           )}
 
           {/* Issued In-App Ticket / Rail PNR Confirmation Panel */}
           {issuedTicket ? (
-            <div className="bg-[#111827] border border-sky-500/45 rounded-xl p-5 space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 pb-3.5">
+            <div className="bg-white border border-[#BFDBFE] rounded-lg p-5 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E2E0DA] pb-3.5">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                     <CheckCircle2
                       className={`w-4 h-4 ${
-                        issuedTicket.status === 'CONFIRMED' ? 'text-teal-400' : 'text-amber-400'
+                        issuedTicket.status === 'CONFIRMED' ? 'text-[#0F766E]' : 'text-[#B45309]'
                       }`}
                       aria-hidden="true"
                     />
                     <span
                       className={
                         issuedTicket.status === 'CONFIRMED'
-                          ? 'text-teal-300 font-semibold uppercase'
-                          : 'text-amber-300 font-semibold uppercase'
+                          ? 'text-[#0F766E] font-semibold uppercase'
+                          : 'text-[#B45309] font-semibold uppercase'
                       }
                     >
                       {issuedTicket.status === 'CONFIRMED'
                         ? 'Issued In-App · Active'
                         : 'Cancelled · Refund Initiated'}
                     </span>
-                    <span className="text-slate-500">·</span>
-                    <span className="text-slate-400">
+                    <span className="text-[#9CA3AF]">·</span>
+                    <span className="text-[#525866]">
                       {issuedTicket.providerMode === 'live-partner'
                         ? 'Live Partner API'
                         : 'Built-in Beckn Sandbox'}
                     </span>
                   </div>
-                  <h3 className="text-lg font-bold text-white">{issuedTicket.systemName}</h3>
+                  <h3 className="text-lg font-serif font-semibold text-[#141821]">
+                    {issuedTicket.systemName}
+                  </h3>
                   {issuedMessage && (
-                    <p className="text-xs text-sky-300">{issuedMessage}</p>
+                    <p className="text-xs text-[#1D4ED8]">{issuedMessage}</p>
                   )}
                 </div>
                 <div className="text-right font-mono tabular-nums">
-                  <div className="text-xs text-slate-400">Total Paid</div>
-                  <div className="text-2xl font-bold text-white">
+                  <div className="text-xs text-[#525866]">Total Paid</div>
+                  <div className="text-2xl font-bold text-[#141821]">
                     ₹{issuedTicket.fareBreakdown.totalInr.toLocaleString('en-IN')}
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-[#0B1120] border border-slate-800 rounded-xl p-4">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-[#F8F7F4] border border-[#E2E0DA] rounded-lg p-4">
                 <div className="space-y-2 text-xs flex-1 min-w-0">
-                  <div className="font-mono text-slate-400">
-                    Ticket ID: <strong className="text-white">{issuedTicket.id}</strong> · Order:{' '}
-                    <span className="text-slate-300">{issuedTicket.orderId}</span>
+                  <div className="font-mono text-[#525866]">
+                    Ticket ID: <strong className="text-[#141821]">{issuedTicket.id}</strong> · Order:{' '}
+                    <span className="text-[#141821]">{issuedTicket.orderId}</span>
                   </div>
                   {issuedTicket.pnrNumber && (
-                    <div className="text-sm font-mono font-bold text-teal-300 tabular-nums">
+                    <div className="text-sm font-mono font-bold text-[#0F766E] tabular-nums">
                       PNR: {issuedTicket.pnrNumber} · {issuedTicket.coachBerth}
                     </div>
                   )}
                   {issuedTicket.trainNumber && (
-                    <div className="text-xs text-white font-semibold">
+                    <div className="text-xs text-[#141821] font-semibold">
                       #{issuedTicket.trainNumber} {issuedTicket.trainName} ({issuedTicket.coachClass})
                     </div>
                   )}
-                  <div className="text-slate-300">
+                  <div className="text-[#525866]">
                     {issuedTicket.origin} → {issuedTicket.destination}
                   </div>
-                  <div className="text-slate-400 font-mono tabular-nums">
+                  <div className="text-[#525866] font-mono tabular-nums">
                     Passenger: {issuedTicket.passengerName} ({issuedTicket.passengers})
                     {issuedTicket.travelDate ? ` · Date: ${issuedTicket.travelDate}` : ''}
                     {` · QR Valid Until ${issuedTicket.qrExpiresAtIst} IST`}
                   </div>
                   {issuedTicket.refundAmountInr !== undefined && (
-                    <div className="text-amber-300 font-mono">
+                    <div className="text-[#B45309] font-mono font-medium">
                       Refund Queued: ₹{issuedTicket.refundAmountInr.toLocaleString('en-IN')} via{' '}
                       {issuedTicket.paymentMethod}
                     </div>
@@ -569,7 +571,7 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
 
                 <div className="flex flex-col items-center gap-1.5 shrink-0">
                   <InlineTicketQr payload={issuedTicket.qrPayload} />
-                  <span className="text-[11px] font-mono text-sky-300 tabular-nums">
+                  <span className="text-[11px] font-mono text-[#1D4ED8] font-medium tabular-nums">
                     {issuedTicket.qrToken}
                   </span>
                 </div>
@@ -583,10 +585,10 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                         type="button"
                         disabled={ticketActionBusy}
                         onClick={handleRefreshIssuedQr}
-                        className="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#1E293B] hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                        className="min-h-[40px] px-3.5 py-2 rounded-md bg-[#F8F7F4] hover:bg-[#F3F1EC] border border-[#E2E0DA] text-xs font-medium text-[#141821] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                       >
                         <RefreshCw
-                          className={`w-3.5 h-3.5 text-sky-400 ${ticketActionBusy ? 'animate-spin' : ''}`}
+                          className={`w-3.5 h-3.5 text-[#1D4ED8] ${ticketActionBusy ? 'animate-spin' : ''}`}
                           aria-hidden="true"
                         />
                         <span>Refresh QR</span>
@@ -595,7 +597,7 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                         type="button"
                         disabled={ticketActionBusy}
                         onClick={handleCancelIssuedTicket}
-                        className="min-h-[40px] px-3.5 py-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-700/70 text-xs font-semibold text-rose-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                        className="min-h-[40px] px-3.5 py-2 rounded-md bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-xs font-medium text-[#B91C1C] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                       >
                         <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Cancel &amp; Refund</span>
@@ -612,10 +614,10 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                         'issued-receipt'
                       )
                     }
-                    className="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#1E293B] hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="min-h-[40px] px-3.5 py-2 rounded-md bg-[#F8F7F4] hover:bg-[#F3F1EC] border border-[#E2E0DA] text-xs font-medium text-[#141821] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                   >
                     {copiedId === 'issued-receipt' ? (
-                      <Check className="w-3.5 h-3.5 text-teal-400" />
+                      <Check className="w-3.5 h-3.5 text-[#0F766E]" />
                     ) : (
                       <Copy className="w-3.5 h-3.5" />
                     )}
@@ -629,7 +631,7 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                     setIssuedTicket(null);
                     setIssuedMessage(null);
                   }}
-                  className="min-h-[40px] px-4 py-2 rounded-lg bg-[#0EA5E9] hover:bg-[#0284C7] text-slate-950 text-xs font-bold transition-colors whitespace-nowrap"
+                  className="min-h-[40px] px-4 py-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold transition-colors whitespace-nowrap"
                 >
                   Book Another Ticket
                 </button>
@@ -640,7 +642,7 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
               {/* City + System Selectors */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">Select City</label>
+                  <label className="block text-xs font-medium text-[#525866] mb-1">Select City</label>
                   <select
                     value={selectedCityId}
                     onChange={(e) => {
@@ -649,12 +651,12 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                       const firstSys = ticketingProfiles.find((p) => p.cityId === nextCity);
                       if (firstSys) setSelectedSystemId(firstSys.systemId);
                     }}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm bg-[#1E293B] border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm bg-[#F8F7F4] border border-[#E2E0DA] rounded-md text-[#141821] focus:outline-none focus:border-[#1D4ED8]"
                   >
                     {cities
                       .filter((c) => ticketingProfiles.some((t) => t.cityId === c.id))
                       .map((c) => (
-                        <option key={c.id} value={c.id} className="bg-[#0F172A]">
+                        <option key={c.id} value={c.id}>
                           {c.name}
                         </option>
                       ))}
@@ -662,16 +664,16 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-[#525866] mb-1">
                     Transit Operator
                   </label>
                   <select
                     value={activeProfile.systemId}
                     onChange={(e) => setSelectedSystemId(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm bg-[#1E293B] border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm bg-[#F8F7F4] border border-[#E2E0DA] rounded-md text-[#141821] focus:outline-none focus:border-[#1D4ED8]"
                   >
                     {cityProfiles.map((p) => (
-                      <option key={p.systemId} value={p.systemId} className="bg-[#0F172A]">
+                      <option key={p.systemId} value={p.systemId}>
                         {p.systemName}
                       </option>
                     ))}
@@ -682,10 +684,10 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
               {/* Distance Slab Selector */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-slate-200">
+                  <label className="text-xs font-semibold text-[#141821]">
                     1. Choose Distance / Zone
                   </label>
-                  <span className="text-xs font-mono text-slate-400 tabular-nums">
+                  <span className="text-xs font-mono text-[#525866] tabular-nums">
                     Range: ₹{activeProfile.minFareInr} – ₹{activeProfile.maxFareInr}
                   </span>
                 </div>
@@ -695,14 +697,14 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                       key={slab.distanceLabel}
                       type="button"
                       onClick={() => setSelectedSlabIdx(idx)}
-                      className={`p-3 text-left rounded-lg border transition-colors flex items-center justify-between gap-3 ${
+                      className={`p-3 text-left rounded-md border transition-colors flex items-center justify-between gap-3 ${
                         selectedSlabIdx === idx
-                          ? 'border-sky-500 bg-sky-500/15'
-                          : 'border-slate-800 bg-[#111827] hover:bg-[#1E293B]'
+                          ? 'border-[#1D4ED8] bg-[#EFF6FF]'
+                          : 'border-[#E2E0DA] bg-[#F8F7F4] hover:bg-[#F3F1EC]'
                       }`}
                     >
-                      <span className="text-xs font-medium text-slate-200">{slab.distanceLabel}</span>
-                      <span className="text-sm font-mono font-semibold tabular-nums text-sky-300">
+                      <span className="text-xs font-medium text-[#141821]">{slab.distanceLabel}</span>
+                      <span className="text-sm font-mono font-semibold tabular-nums text-[#1D4ED8]">
                         ₹
                         {paymentMode === 'smartcard'
                           ? slab.smartCardOrNcmcInr
@@ -718,17 +720,17 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
               {/* Ticket Type + Passenger Count */}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
                 <div className="sm:col-span-8 space-y-1.5">
-                  <label className="block text-xs font-semibold text-slate-200">
+                  <label className="block text-xs font-semibold text-[#141821]">
                     2. Ticket / Card Format
                   </label>
-                  <div className="flex flex-wrap gap-1.5 p-1 bg-[#0B1120] rounded-lg border border-slate-800">
+                  <div className="flex flex-wrap gap-1.5 p-1 bg-[#F3F1EC] rounded-md border border-[#E2E0DA]">
                     <button
                       type="button"
                       onClick={() => setPaymentMode('smartcard')}
                       className={`flex-1 px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
                         paymentMode === 'smartcard'
-                          ? 'bg-sky-500 text-slate-950 font-semibold'
-                          : 'text-slate-400 hover:text-white'
+                          ? 'bg-[#1D4ED8] text-white font-semibold'
+                          : 'text-[#525866] hover:text-[#141821]'
                       }`}
                     >
                       NCMC / Smart Card
@@ -738,8 +740,8 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                       onClick={() => setPaymentMode('qr')}
                       className={`flex-1 px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
                         paymentMode === 'qr'
-                          ? 'bg-sky-500 text-slate-950 font-semibold'
-                          : 'text-slate-400 hover:text-white'
+                          ? 'bg-[#1D4ED8] text-white font-semibold'
+                          : 'text-[#525866] hover:text-[#141821]'
                       }`}
                     >
                       Single QR / Token
@@ -750,8 +752,8 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                         onClick={() => setPaymentMode('ac')}
                         className={`flex-1 px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
                           paymentMode === 'ac'
-                            ? 'bg-sky-500 text-slate-950 font-semibold'
-                            : 'text-slate-400 hover:text-white'
+                            ? 'bg-[#1D4ED8] text-white font-semibold'
+                            : 'text-[#525866] hover:text-[#141821]'
                         }`}
                       >
                         AC / Premium
@@ -761,22 +763,22 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                 </div>
 
                 <div className="sm:col-span-4 space-y-1.5">
-                  <label className="block text-xs font-semibold text-slate-200">Passengers</label>
-                  <div className="flex items-center border border-slate-700 rounded-lg overflow-hidden bg-[#1E293B]">
+                  <label className="block text-xs font-semibold text-[#141821]">Passengers</label>
+                  <div className="flex items-center border border-[#E2E0DA] rounded-md overflow-hidden bg-[#F8F7F4]">
                     <button
                       type="button"
                       onClick={() => setPassengerCount((c) => Math.max(1, c - 1))}
-                      className="px-3.5 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+                      className="px-3.5 py-2 text-sm font-semibold text-[#141821] hover:bg-[#EFECE6]"
                     >
                       −
                     </button>
-                    <span className="flex-1 text-center text-sm font-mono font-semibold tabular-nums text-white">
+                    <span className="flex-1 text-center text-sm font-mono font-semibold tabular-nums text-[#141821]">
                       {passengerCount}
                     </span>
                     <button
                       type="button"
                       onClick={() => setPassengerCount((c) => Math.min(6, c + 1))}
-                      className="px-3.5 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+                      className="px-3.5 py-2 text-sm font-semibold text-[#141821] hover:bg-[#EFECE6]"
                     >
                       +
                     </button>
@@ -784,23 +786,23 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                 </div>
               </div>
 
-              <p className="text-xs text-slate-300 leading-relaxed bg-[#111827] border border-slate-800 rounded-lg p-3.5">
+              <p className="text-xs text-[#525866] leading-relaxed bg-[#F8F7F4] border border-[#E2E0DA] rounded-md p-3.5">
                 {activeProfile.smartCardDiscountNote}
               </p>
 
               {/* Total Fare & Primary In-App API Issuance */}
-              <div className="bg-[#1E293B] border border-slate-700 rounded-xl p-4 sm:p-5 space-y-4">
+              <div className="bg-[#F8F7F4] border border-[#E2E0DA] rounded-lg p-4 sm:p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="text-[11px] font-mono text-slate-400 uppercase">
+                    <div className="text-[11px] font-mono text-[#525866] uppercase">
                       Official Fare Total · {passengerCount}{' '}
                       {passengerCount === 1 ? 'Rider' : 'Riders'}
                     </div>
-                    <div className="text-3xl font-mono font-bold tabular-nums text-white mt-0.5">
+                    <div className="text-3xl font-mono font-bold tabular-nums text-[#141821] mt-0.5">
                       ₹{totalFare.toLocaleString('en-IN')}
                     </div>
                     {activeProfile.dayPassInr && (
-                      <div className="text-xs text-teal-300 mt-0.5">
+                      <div className="text-xs text-[#0F766E] font-medium mt-0.5">
                         Unlimited Day Pass available: ₹{activeProfile.dayPassInr}
                       </div>
                     )}
@@ -810,7 +812,7 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                     type="button"
                     disabled={bookingBusy}
                     onClick={() => handleBookUrbanOrOndc(false)}
-                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold bg-[#0EA5E9] hover:bg-[#0284C7] disabled:opacity-60 text-slate-950 rounded-lg transition-colors whitespace-nowrap"
+                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white rounded-md transition-colors whitespace-nowrap"
                   >
                     <QrCode className="w-4 h-4" aria-hidden="true" />
                     <span>
@@ -820,13 +822,13 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                 </div>
 
                 {/* Quiet secondary external operator fallbacks */}
-                <div className="pt-3 border-t border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                <div className="pt-3 border-t border-[#E2E0DA] flex flex-wrap items-center justify-between gap-2 text-xs text-[#525866]">
                   <div className="flex flex-wrap items-center gap-3">
                     <a
                       href={activeProfile.directBookUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-slate-300 hover:text-sky-300"
+                      className="inline-flex items-center gap-1 text-[#141821] hover:text-[#1D4ED8]"
                     >
                       <span>Operator Portal</span>
                       <ExternalLink className="w-3 h-3" />
@@ -836,7 +838,7 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                         href={activeProfile.secondaryBookUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-slate-300 hover:text-teal-300"
+                        className="inline-flex items-center gap-1 text-[#141821] hover:text-[#0F766E]"
                       >
                         <MessageCircle className="w-3 h-3" />
                         <span>WhatsApp Bot</span>
@@ -847,10 +849,10 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleCopy(activeProfile.whatsappNumber || '', 'wa')}
-                      className="inline-flex items-center gap-1 text-sky-300 hover:underline font-mono"
+                      className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline font-mono"
                     >
                       {copiedId === 'wa' ? (
-                        <Check className="w-3.5 h-3.5 text-teal-400" />
+                        <Check className="w-3.5 h-3.5 text-[#0F766E]" />
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )}
@@ -863,44 +865,46 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
           ) : bookingTab === 'ondc' ? (
             <>
               {/* ONDC Beckn In-App Quote -> Confirm Flow */}
-              <div className="p-4 bg-[#111827] border border-slate-800 rounded-lg space-y-2">
+              <div className="p-4 bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-mono uppercase text-teal-400 font-semibold">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-mono uppercase text-[#0F766E] font-semibold">
                     <QrCode className="w-4 h-4" aria-hidden="true" />
                     <span>ONDC Beckn Mobility API · In-App Flow</span>
                   </span>
-                  <span className="text-xs font-mono text-slate-400">Zero Markup</span>
+                  <span className="text-xs font-mono text-[#0F766E]">Zero Markup</span>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Execute Beckn <strong className="text-white">search → quote → confirm</strong> directly inside TransitGo to receive an interoperable Metro / Bus / Water Metro QR pass without redirecting to third-party apps.
+                <p className="text-xs text-[#141821] leading-relaxed">
+                  Execute Beckn <strong>search → quote → confirm</strong> directly inside TransitGo to receive an interoperable Metro / Bus / Water Metro QR pass without redirecting to third-party apps.
                 </p>
               </div>
 
-              <div className="bg-[#1E293B] border border-slate-700 rounded-xl p-4 sm:p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
+              <div className="bg-[#F8F7F4] border border-[#E2E0DA] rounded-lg p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E0DA] pb-3">
                   <div>
-                    <div className="text-[11px] font-mono text-slate-400 uppercase">
+                    <div className="text-[11px] font-mono text-[#525866] uppercase">
                       ONDC Transit Order · {activeProfile.cityId.toUpperCase()}
                     </div>
-                    <div className="text-base font-bold text-white">{activeProfile.systemName}</div>
-                    <div className="text-xs text-slate-400 mt-0.5">
+                    <div className="text-base font-serif font-semibold text-[#141821]">
+                      {activeProfile.systemName}
+                    </div>
+                    <div className="text-xs text-[#525866] mt-0.5">
                       {passengerCount} {passengerCount === 1 ? 'Rider' : 'Riders'} ·{' '}
                       {activeSlab?.distanceLabel}
                     </div>
                   </div>
                   <div className="text-right tabular-nums">
-                    <div className="text-2xl font-mono font-bold text-teal-300">
+                    <div className="text-2xl font-mono font-bold text-[#0F766E]">
                       ₹{(ondcQuote ? ondcQuote.fareBreakdown.totalInr : totalFare).toLocaleString('en-IN')}
                     </div>
-                    <div className="text-[11px] font-mono text-slate-400">
+                    <div className="text-[11px] font-mono text-[#525866]">
                       {ondcQuote ? `Quote Valid · ${ondcQuote.quoteExpiresAtIst} IST` : 'Estimated Official Fare'}
                     </div>
                   </div>
                 </div>
 
                 {ondcQuote && (
-                  <div className="p-3.5 bg-[#0F172A] border border-teal-500/40 rounded-lg space-y-1.5 text-xs font-mono tabular-nums">
-                    <div className="flex items-center justify-between text-teal-300 font-semibold">
+                  <div className="p-3.5 bg-white border border-[#A7F3D0] rounded-md space-y-1.5 text-xs font-mono tabular-nums">
+                    <div className="flex items-center justify-between text-[#0F766E] font-semibold">
                       <span>Beckn Txn: {ondcQuote.transactionId}</span>
                       <span>
                         {ondcQuote.providerMode === 'live-partner'
@@ -908,17 +912,17 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                           : 'Beckn Sandbox'}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-slate-300">
+                    <div className="flex items-center justify-between text-[#525866]">
                       <span>Base Fare ({ondcQuote.passengers} pax)</span>
                       <span>₹{ondcQuote.fareBreakdown.baseFareInr}</span>
                     </div>
                     {ondcQuote.fareBreakdown.discountInr > 0 && (
-                      <div className="flex items-center justify-between text-teal-400">
+                      <div className="flex items-center justify-between text-[#0F766E]">
                         <span>NCMC / Smart Card 10% Discount</span>
                         <span>−₹{ondcQuote.fareBreakdown.discountInr}</span>
                       </div>
                     )}
-                    <div className="flex items-center justify-between text-white font-bold pt-1 border-t border-slate-800">
+                    <div className="flex items-center justify-between text-[#141821] font-bold pt-1 border-t border-[#E2E0DA]">
                       <span>Net Payable</span>
                       <span>₹{ondcQuote.fareBreakdown.totalInr}</span>
                     </div>
@@ -930,10 +934,10 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                     type="button"
                     disabled={quoteBusy}
                     onClick={handleFetchOndcQuote}
-                    className="min-h-[42px] px-4 py-2 text-xs font-semibold text-white bg-[#0F172A] hover:bg-slate-800 border border-slate-600 rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="min-h-[42px] px-4 py-2 text-xs font-medium text-[#141821] bg-white hover:bg-[#F3F1EC] border border-[#E2E0DA] rounded-md inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                   >
                     <RefreshCw
-                      className={`w-3.5 h-3.5 text-teal-400 ${quoteBusy ? 'animate-spin' : ''}`}
+                      className={`w-3.5 h-3.5 text-[#0F766E] ${quoteBusy ? 'animate-spin' : ''}`}
                       aria-hidden="true"
                     />
                     <span>{quoteBusy ? 'Fetching Quote...' : ondcQuote ? 'Refresh ONDC Quote' : '1. Get Live ONDC Quote'}</span>
@@ -943,7 +947,7 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                     type="button"
                     disabled={bookingBusy}
                     onClick={() => handleBookUrbanOrOndc(true)}
-                    className="min-h-[42px] flex-1 px-4 py-2 text-xs font-bold text-slate-950 bg-teal-400 hover:bg-teal-300 disabled:opacity-60 rounded-lg inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                    className="min-h-[42px] flex-1 px-4 py-2 text-xs font-semibold text-white bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-60 rounded-md inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
                   >
                     <QrCode className="w-4 h-4" aria-hidden="true" />
                     <span>
@@ -953,14 +957,14 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                 </div>
 
                 {/* Quiet secondary external ONDC directory links */}
-                <div className="pt-3 border-t border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                <div className="pt-3 border-t border-[#E2E0DA] flex flex-wrap items-center justify-between gap-2 text-xs text-[#525866]">
                   <span>External ONDC buyer apps:</span>
                   <div className="flex flex-wrap items-center gap-3">
                     <a
                       href="https://nammayatri.in"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-slate-300 hover:text-teal-300"
+                      className="inline-flex items-center gap-1 text-[#141821] hover:text-[#0F766E]"
                     >
                       <span>Namma Yatri</span>
                       <ExternalLink className="w-3 h-3" />
@@ -969,7 +973,7 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                       href="https://www.redbus.in/metro"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-slate-300 hover:text-teal-300"
+                      className="inline-flex items-center gap-1 text-[#141821] hover:text-[#0F766E]"
                     >
                       <span>redBus Metro</span>
                       <ExternalLink className="w-3 h-3" />
@@ -978,7 +982,7 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                       href="https://www.ondc.org/network-participants/"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-slate-300 hover:text-teal-300"
+                      className="inline-flex items-center gap-1 text-[#141821] hover:text-[#0F766E]"
                     >
                       <span>ONDC Directory</span>
                       <ExternalLink className="w-3 h-3" />
@@ -992,29 +996,29 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
               {/* Indian Railways In-App Search, Seat Availability & Booking */}
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="block text-xs font-semibold text-slate-200">
+                  <label className="block text-xs font-semibold text-[#141821]">
                     Select Indian Railways / Namo Bharat Train ({filteredRailTrains.length} of{' '}
                     {indianRailways.length})
                   </label>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                  <div className="sm:col-span-7 flex items-center gap-2 bg-[#111827] border border-slate-700 focus-within:border-sky-500 rounded-lg px-3 min-h-[40px]">
-                    <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                  <div className="sm:col-span-7 flex items-center gap-2 bg-[#F8F7F4] border border-[#E2E0DA] focus-within:border-[#1D4ED8] rounded-md px-3 min-h-[40px]">
+                    <Search className="w-3.5 h-3.5 text-[#525866] shrink-0" aria-hidden="true" />
                     <input
                       type="text"
                       value={railQuery}
                       onChange={(e) => setRailQuery(e.target.value)}
                       placeholder="Search train #, name, or code (NDLS, CSMT, HWH)..."
                       aria-label="Search Indian Railways trains"
-                      className="w-full text-xs text-white placeholder:text-slate-500 bg-transparent focus:outline-none"
+                      className="w-full text-xs text-[#141821] placeholder:text-[#6B7280] bg-transparent focus:outline-none"
                     />
                   </div>
                   <select
                     value={railCategory}
                     onChange={(e) => setRailCategory(e.target.value)}
                     aria-label="Filter train category"
-                    className="sm:col-span-5 min-h-[40px] px-3 bg-[#111827] border border-slate-700 rounded-lg text-xs text-slate-200 focus:border-sky-500 focus:outline-none"
+                    className="sm:col-span-5 min-h-[40px] px-3 bg-[#F8F7F4] border border-[#E2E0DA] rounded-md text-xs text-[#141821] focus:border-[#1D4ED8] focus:outline-none"
                   >
                     <option value="ALL">All Categories ({indianRailways.length})</option>
                     {railCategories.map((cat) => (
@@ -1025,9 +1029,9 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                   </select>
                 </div>
 
-                <div className="space-y-2 max-h-[190px] overflow-y-auto dark-scroll pr-1">
+                <div className="space-y-2 max-h-[190px] overflow-y-auto pr-1">
                   {filteredRailTrains.length === 0 ? (
-                    <div className="p-4 text-center text-xs text-slate-400 bg-[#111827] border border-slate-800 rounded-lg">
+                    <div className="p-4 text-center text-xs text-[#525866] bg-[#F8F7F4] border border-[#E2E0DA] rounded-md">
                       No trains matched "{railQuery}". Clear the search or switch category.
                     </div>
                   ) : (
@@ -1039,24 +1043,24 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                           setSelectedTrainId(train.id);
                           setSelectedClassIdx(0);
                         }}
-                        className={`w-full p-3 text-left rounded-lg border transition-colors ${
+                        className={`w-full p-3 text-left rounded-md border transition-colors ${
                           activeTrain.id === train.id
-                            ? 'border-sky-500 bg-sky-500/15'
-                            : 'border-slate-800 bg-[#111827] hover:bg-[#1E293B]'
+                            ? 'border-[#1D4ED8] bg-[#EFF6FF]'
+                            : 'border-[#E2E0DA] bg-[#F8F7F4] hover:bg-[#F3F1EC]'
                         }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <Train className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
-                            <span className="text-sm font-semibold text-white truncate">
+                            <Train className="w-4 h-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+                            <span className="text-sm font-semibold text-[#141821] truncate">
                               {train.trainNumber} · {train.trainName}
                             </span>
                           </div>
-                          <span className="text-xs font-mono text-slate-400 tabular-nums shrink-0">
+                          <span className="text-xs font-mono text-[#525866] tabular-nums shrink-0">
                             {train.trainType} · {train.durationLabel}
                           </span>
                         </div>
-                        <div className="text-xs text-slate-400 mt-1">
+                        <div className="text-xs text-[#525866] mt-1">
                           {train.fromStation} ({train.departureTimeIst}) → {train.toStation} (
                           {train.arrivalTimeIst}) · {train.frequency}
                         </div>
@@ -1069,18 +1073,18 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
               {/* Date + Passenger Name + Count */}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                 <div className="sm:col-span-4">
-                  <label className="block text-xs font-medium text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-[#525866] mb-1">
                     Journey Date
                   </label>
                   <input
                     type="date"
                     value={travelDate}
                     onChange={(e) => setTravelDate(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-2 text-xs font-mono bg-[#1E293B] border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500"
+                    className="w-full min-h-[40px] px-3 py-2 text-xs font-mono bg-[#F8F7F4] border border-[#E2E0DA] rounded-md text-[#141821] focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
                 <div className="sm:col-span-5">
-                  <label className="block text-xs font-medium text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-[#525866] mb-1">
                     Lead Passenger Name
                   </label>
                   <input
@@ -1089,28 +1093,28 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                     maxLength={50}
                     onChange={(e) => setPassengerName(e.target.value)}
                     placeholder="Alex"
-                    className="w-full min-h-[40px] px-3 py-2 text-xs bg-[#1E293B] border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500"
+                    className="w-full min-h-[40px] px-3 py-2 text-xs bg-[#F8F7F4] border border-[#E2E0DA] rounded-md text-[#141821] focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="block text-xs font-medium text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-[#525866] mb-1">
                     Passengers
                   </label>
-                  <div className="flex items-center border border-slate-700 rounded-lg overflow-hidden bg-[#1E293B] min-h-[40px]">
+                  <div className="flex items-center border border-[#E2E0DA] rounded-md overflow-hidden bg-[#F8F7F4] min-h-[40px]">
                     <button
                       type="button"
                       onClick={() => setPassengerCount((c) => Math.max(1, c - 1))}
-                      className="px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+                      className="px-3 py-2 text-sm font-semibold text-[#141821] hover:bg-[#EFECE6]"
                     >
                       −
                     </button>
-                    <span className="flex-1 text-center text-sm font-mono font-semibold tabular-nums text-white">
+                    <span className="flex-1 text-center text-sm font-mono font-semibold tabular-nums text-[#141821]">
                       {passengerCount}
                     </span>
                     <button
                       type="button"
                       onClick={() => setPassengerCount((c) => Math.min(6, c + 1))}
-                      className="px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+                      className="px-3 py-2 text-sm font-semibold text-[#141821] hover:bg-[#EFECE6]"
                     >
                       +
                     </button>
@@ -1121,10 +1125,10 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
               {/* Coach Class + Live Seat Availability */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="block text-xs font-semibold text-slate-200">
+                  <label className="block text-xs font-semibold text-[#141821]">
                     Coach Class &amp; Live Seat Availability
                   </label>
-                  <span className="text-[11px] font-mono text-slate-400">
+                  <span className="text-[11px] font-mono text-[#525866]">
                     {availLoading
                       ? 'Checking seats...'
                       : railAvail?.providerMode === 'live-partner'
@@ -1133,7 +1137,7 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                   </span>
                 </div>
                 {availError && (
-                  <p className="text-xs text-amber-300">{availError}</p>
+                  <p className="text-xs text-[#B45309]">{availError}</p>
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {activeTrain.faresInr.map((f, idx) => {
@@ -1146,19 +1150,19 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                         key={f.className}
                         type="button"
                         onClick={() => setSelectedClassIdx(idx)}
-                        className={`p-3 rounded-lg border text-left transition-colors ${
+                        className={`p-3 rounded-md border text-left transition-colors ${
                           selectedClassIdx === idx
-                            ? 'border-sky-500 bg-sky-500/15'
-                            : 'border-slate-800 bg-[#111827] hover:bg-[#1E293B]'
+                            ? 'border-[#1D4ED8] bg-[#EFF6FF]'
+                            : 'border-[#E2E0DA] bg-[#F8F7F4] hover:bg-[#F3F1EC]'
                         }`}
                       >
-                        <div className="text-xs text-slate-300 font-medium">{f.className}</div>
-                        <div className="text-base font-mono font-semibold text-white tabular-nums mt-0.5">
+                        <div className="text-xs text-[#525866] font-medium">{f.className}</div>
+                        <div className="text-base font-mono font-semibold text-[#141821] tabular-nums mt-0.5">
                           ₹{(liveClass?.fareBreakdown.totalInr ?? f.priceInr).toLocaleString('en-IN')}
                         </div>
                         <div
-                          className={`text-[11px] font-mono mt-1 ${
-                            isAvail ? 'text-teal-400' : 'text-amber-300'
+                          className={`text-[11px] font-mono font-medium mt-1 ${
+                            isAvail ? 'text-[#0F766E]' : 'text-[#B45309]'
                           }`}
                         >
                           {availStr}
@@ -1171,18 +1175,18 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
               </div>
 
               {/* Fare Breakup + In-App Booking Action */}
-              <div className="bg-[#1E293B] border border-slate-700 rounded-xl p-4 sm:p-5 space-y-3.5">
+              <div className="bg-[#F8F7F4] border border-[#E2E0DA] rounded-lg p-4 sm:p-5 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <div className="text-[11px] font-mono text-slate-400 uppercase">
+                    <div className="text-[11px] font-mono text-[#525866] uppercase">
                       All-Inclusive Fare ({passengerCount}{' '}
                       {passengerCount === 1 ? 'Pax' : 'Pax'}) · {activeTrainClass.className}
                     </div>
-                    <div className="text-3xl font-mono font-bold text-white tabular-nums mt-0.5">
+                    <div className="text-3xl font-mono font-bold text-[#141821] tabular-nums mt-0.5">
                       ₹{railEstimatedTotal.toLocaleString('en-IN')}
                     </div>
                     {matchedRailAvailClass && (
-                      <div className="text-[11px] font-mono text-slate-400 tabular-nums mt-1">
+                      <div className="text-[11px] font-mono text-[#525866] tabular-nums mt-1">
                         Base ₹{matchedRailAvailClass.fareBreakdown.baseFareInr * passengerCount} · Res/SF ₹
                         {(matchedRailAvailClass.fareBreakdown.reservationChargeInr +
                           matchedRailAvailClass.fareBreakdown.superfastChargeInr) *
@@ -1198,7 +1202,7 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                     type="button"
                     disabled={bookingBusy}
                     onClick={handleBookIndianRailways}
-                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold bg-[#0EA5E9] hover:bg-[#0284C7] disabled:opacity-60 text-slate-950 rounded-lg transition-colors whitespace-nowrap"
+                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white rounded-md transition-colors whitespace-nowrap"
                   >
                     <Train className="w-4 h-4" aria-hidden="true" />
                     <span>
@@ -1208,14 +1212,14 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                 </div>
 
                 {/* Quiet secondary external IRCTC / UTS fallback links */}
-                <div className="pt-3 border-t border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                <div className="pt-3 border-t border-[#E2E0DA] flex flex-wrap items-center justify-between gap-2 text-xs text-[#525866]">
                   <span>{activeTrain.fromStation} → {activeTrain.toStation}</span>
                   <div className="flex items-center gap-3">
                     <a
                       href={activeTrain.irctcUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-slate-300 hover:text-sky-300"
+                      className="inline-flex items-center gap-1 text-[#141821] hover:text-[#1D4ED8]"
                     >
                       <span>IRCTC Website</span>
                       <ExternalLink className="w-3 h-3" />
@@ -1225,7 +1229,7 @@ export const TicketBookingModal: React.FC<TicketBookingModalProps> = ({
                         href="https://www.utsonmobile.indianrail.gov.in"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-slate-300 hover:text-teal-300"
+                        className="inline-flex items-center gap-1 text-[#141821] hover:text-[#0F766E]"
                       >
                         <span>UTS Mobile</span>
                         <ExternalLink className="w-3 h-3" />

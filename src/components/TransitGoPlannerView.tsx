@@ -21,8 +21,10 @@ import {
   Zap,
 } from 'lucide-react';
 import { useTransitData } from '../context/TransitDataContext';
+import { useOsmMetroTracks } from '../hooks/useOsmMetroTracks';
 import { LiveTransitVehicle, Station } from '../types/transit';
 import { haversineKm } from '../utils/geoLocation';
+import { traceRealOsmMetroLeg } from '../utils/osmMetroLines';
 import { OpenMapMarker, OpenMapPolyline, OpenSourceMap } from './OpenSourceMap';
 
 type FilterMode = 'all' | 'metro' | 'bus' | 'scooter' | 'train' | 'rideshare' | 'ferry';
@@ -174,6 +176,15 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
     () => lines.filter((l) => l.cityId === activeCity.id),
     [lines, activeCity.id]
   );
+
+  // Live accurate OpenStreetMap Overpass metro / monorail / RRTS tracks for the active city
+  const osmMetro = useOsmMetroTracks(activeCity.id);
+  const [highlightedLineId, setHighlightedLineId] = useState<string | null>(null);
+  const [legendExpanded, setLegendExpanded] = useState<boolean>(true);
+
+  useEffect(() => {
+    setHighlightedLineId(null);
+  }, [activeCity.id]);
 
   const primaryMetroSystem = useMemo(
     () =>
@@ -410,11 +421,13 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
         : [metroStart[0] + 0.036, metroStart[1] + 0.029];
 
     const primaryLine = cityLines[0];
+    const tracedOsm = traceRealOsmMetroLeg(osmMetro.lines, metroStart, metroEnd);
     const useStationSpan = Boolean(originCoordsOverride || destCoordsOverride);
-    const metroCoords: [number, number][] =
-      !useStationSpan && primaryLine && primaryLine.coordinatesPath.length >= 2
-        ? primaryLine.coordinatesPath.slice(0, 4)
-        : interpolatePath(metroStart, metroEnd, 0.003, -0.0025);
+    const metroCoords: [number, number][] = tracedOsm
+      ? tracedOsm.coordinates
+      : !useStationSpan && primaryLine && primaryLine.coordinatesPath.length >= 2
+      ? primaryLine.coordinatesPath.slice(0, 4)
+      : [metroStart, metroEnd];
 
     const actualMetroStart = metroCoords[0];
     const actualMetroEnd = metroCoords[metroCoords.length - 1];
@@ -438,8 +451,10 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
       metroEnd: actualMetroEnd,
       destPt: actualDest,
       metroCoords,
-      metroLineName: primaryLine?.name || `${activeCity.name.split(' ')[0]} Metro Line 1`,
-      metroLineCode: primaryLine?.lineCode || 'M1',
+      metroLineName: tracedOsm?.line.name || primaryLine?.name || `${activeCity.name.split(' ')[0]} Metro Line 1`,
+      metroLineCode: tracedOsm?.line.shortCode || primaryLine?.lineCode || 'M1',
+      metroLineColor: tracedOsm?.line.colorHex || primaryLine?.colorHex || '#1D4ED8',
+      isOsmTrackSnapped: Boolean(tracedOsm),
       boardStationName: stationA?.name || primaryLine?.startStation || 'Central Metro Station',
       alightStationName: stationB?.name || primaryLine?.terminalStation || 'Downtown Interchange',
       distKm,
@@ -448,6 +463,7 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
     activeCity,
     cityStations,
     cityLines,
+    osmMetro.lines,
     selectedOriginStationId,
     selectedDestStationId,
     originCoordsOverride,
@@ -590,8 +606,8 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
           fromName: routeGeometry.boardStationName,
           toName: routeGeometry.alightStationName,
           instruction: `Board ${routeGeometry.metroLineCode} Platform 1 · Next train arrives in 3 min (Moderate crowd).`,
-          color: '#A855F7',
-          weight: 5,
+          color: routeGeometry.metroLineColor,
+          weight: 5.5,
           coordinates: routeGeometry.metroCoords,
         },
         {
@@ -611,7 +627,7 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
             osrmBundle.scooterLastMile?.coordinates &&
             osrmBundle.scooterLastMile.coordinates.length >= 2
               ? osrmBundle.scooterLastMile.coordinates
-              : interpolatePath(routeGeometry.metroEnd, routeGeometry.destPt, 0.002, -0.002),
+              : [routeGeometry.metroEnd, routeGeometry.destPt],
         },
       ],
       transferPoints: [
@@ -619,7 +635,7 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
           lat: routeGeometry.metroStart[0],
           lng: routeGeometry.metroStart[1],
           name: `Board ${routeGeometry.metroLineCode} · ${routeGeometry.boardStationName}`,
-          color: '#A855F7',
+          color: routeGeometry.metroLineColor,
         },
         {
           lat: routeGeometry.metroEnd[0],
@@ -913,31 +929,58 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
     osrmBundle.directDrive?.source === 'osrm-live' ||
     osrmBundle.walkAccess?.source === 'osrm-live';
 
-  // Build Dark Map Polylines & Markers
+  // Build Accurate OpenStreetMap Metro Network Tracks + Active Trip Legs
   const mapPolylines: OpenMapPolyline[] = useMemo(() => {
-    const bgLines: OpenMapPolyline[] = cityLines.slice(0, 4).map((l) => ({
-      id: `bg-${l.id}`,
-      coordinates: l.coordinatesPath,
-      color: l.colorHex,
-      weight: 2.5,
-      opacity: 0.24,
-      label: l.name,
-      sublabel: `${l.startStation} → ${l.terminalStation}`,
-    }));
+    const bgLines: OpenMapPolyline[] = [];
+
+    if (trackerLayers.metro) {
+      if (osmMetro.lines.length > 0) {
+        for (const line of osmMetro.lines) {
+          const isHighlighted = highlightedLineId === line.id;
+          const isDimmed = Boolean(highlightedLineId && !isHighlighted);
+          bgLines.push({
+            id: `osm-${line.id}`,
+            segments: line.segments,
+            color: line.colorHex,
+            weight: isHighlighted ? 6 : 3.8,
+            dashArray: line.status === 'Under Construction' ? '8 6' : undefined,
+            opacity: isDimmed ? 0.28 : isHighlighted ? 0.98 : 0.86,
+            layerRole: 'network',
+            label: `${line.shortCode} • ${line.name}`,
+            sublabel: `${line.operator ? `${line.operator} · ` : ''}${line.status} · OpenStreetMap track geometry`,
+            onClick: () => setHighlightedLineId((prev) => (prev === line.id ? null : line.id)),
+          });
+        }
+      } else {
+        for (const l of cityLines) {
+          bgLines.push({
+            id: `bg-${l.id}`,
+            coordinates: l.coordinatesPath,
+            color: l.colorHex,
+            weight: 3.2,
+            opacity: 0.45,
+            layerRole: 'network',
+            label: l.name,
+            sublabel: `${l.startStation} → ${l.terminalStation}`,
+          });
+        }
+      }
+    }
 
     const activeLegs: OpenMapPolyline[] = activeRoute.legs.map((leg) => ({
       id: `active-${leg.id}`,
       coordinates: leg.coordinates,
       color: leg.color,
-      weight: leg.weight ?? 4.5,
+      weight: leg.weight ?? 5,
       dashArray: leg.dashArray,
-      opacity: 0.98,
+      opacity: highlightedLineId ? 0.55 : 0.98,
+      layerRole: 'route',
       label: leg.code ? `${leg.code} • ${leg.label}` : leg.label,
       sublabel: `${leg.durationMin} min · ${leg.startTime} – ${leg.endTime}`,
     }));
 
     return [...bgLines, ...activeLegs];
-  }, [cityLines, activeRoute]);
+  }, [trackerLayers.metro, osmMetro.lines, highlightedLineId, cityLines, activeRoute]);
 
   const mapMarkers: OpenMapMarker[] = useMemo(() => {
     const markers: OpenMapMarker[] = [
@@ -1049,35 +1092,37 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
   const alternativeCards = visibleRoutes.filter((r) => r.id !== recommendedCard?.id);
 
   return (
-    <div className="flex flex-col lg:flex-row w-full lg:h-screen lg:overflow-hidden bg-[#0B1120] text-slate-100">
+    <div className="flex flex-col lg:flex-row w-full lg:h-screen lg:overflow-hidden bg-[#F8F7F4] text-[#141821]">
       {/* CENTER-LEFT: High-Density Trip Planning Panel */}
       <section
         aria-label="Trip planning panel"
-        className="w-full lg:w-[420px] xl:w-[448px] shrink-0 bg-[#111827] border-b lg:border-b-0 lg:border-r border-slate-800 lg:h-screen lg:overflow-y-auto dark-scroll p-4 sm:p-5 space-y-4"
+        className="w-full lg:w-[420px] xl:w-[448px] shrink-0 bg-[#F8F7F4] border-b lg:border-b-0 lg:border-r border-[#E2E0DA] lg:h-screen lg:overflow-y-auto dark-scroll p-4 sm:p-5 space-y-4"
       >
         {/* Origin & Destination Block ("Where to?") */}
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h1 className="text-lg font-bold tracking-tight text-white">Where to?</h1>
-              <p className="text-xs text-slate-400">
+              <h1 className="text-xl font-serif font-semibold tracking-tight text-[#141821]">
+                Where to?
+              </h1>
+              <p className="text-xs text-[#525866]">
                 {activeCity.name} · Live IST Multi-Modal Planner
               </p>
             </div>
             <button
               type="button"
               onClick={onRequestLocate}
-              className="min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1E293B] hover:bg-slate-700 border border-slate-700 text-xs font-medium text-sky-300 transition-colors whitespace-nowrap"
+              className="min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white hover:bg-[#EFF6FF] border border-[#E2E0DA] hover:border-[#BFDBFE] text-xs font-semibold text-[#1D4ED8] transition-colors whitespace-nowrap"
             >
               <LocateFixed className="w-3.5 h-3.5" aria-hidden="true" />
               <span>GPS</span>
             </button>
           </div>
 
-          <div className="relative bg-[#1E293B] border border-slate-700/80 rounded-xl p-2.5 space-y-2">
+          <div className="relative bg-white border border-[#E2E0DA] rounded-lg p-2.5 space-y-2 shadow-xs">
             {/* Origin Input */}
             <div className="relative flex items-center gap-2.5 pr-10">
-              <span className="w-2.5 h-2.5 rounded-full bg-sky-400 ring-4 ring-sky-400/20 shrink-0 ml-1" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#1D4ED8] ring-4 ring-[#1D4ED8]/15 shrink-0 ml-1" />
               <input
                 type="text"
                 value={originText}
@@ -1092,10 +1137,10 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                 }}
                 placeholder="Type any Indian landmark, street, or metro station..."
                 aria-label="Origin location"
-                className="w-full min-h-[38px] bg-[#0F172A]/80 border border-slate-700/70 focus:border-sky-500 rounded-lg px-3 text-xs font-medium text-white placeholder:text-slate-500 focus:outline-none"
+                className="w-full min-h-[38px] bg-[#F8F7F4] border border-[#E2E0DA] focus:border-[#1D4ED8] focus:bg-white rounded-md px-3 text-xs font-medium text-[#141821] placeholder:text-[#6B7280] focus:outline-none"
               />
               {showOriginMenu && (
-                <div className="absolute left-5 right-10 top-full mt-1 z-30 bg-[#0F172A] border border-slate-700 rounded-lg shadow-xl overflow-hidden max-h-[260px] overflow-y-auto dark-scroll divide-y divide-slate-800">
+                <div className="absolute left-5 right-10 top-full mt-1 z-30 bg-white border border-[#E2E0DA] rounded-lg shadow-lg overflow-hidden max-h-[260px] overflow-y-auto dark-scroll divide-y divide-[#E2E0DA]/70">
                   <button
                     type="button"
                     onClick={() => {
@@ -1104,12 +1149,12 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                       setOriginCoordsOverride(null);
                       setShowOriginMenu(false);
                     }}
-                    className="w-full px-3 py-2 text-left text-xs text-sky-300 hover:bg-slate-800"
+                    className="w-full px-3 py-2 text-left text-xs font-medium text-[#1D4ED8] hover:bg-[#EFF6FF]"
                   >
                     Current Location (Home)
                   </button>
                   {originSearching && (
-                    <div className="px-3 py-2 text-[11px] font-mono text-slate-400">
+                    <div className="px-3 py-2 text-[11px] font-mono text-[#525866]">
                       Searching OpenStreetMap India...
                     </div>
                   )}
@@ -1122,10 +1167,10 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                         setOriginCoordsOverride([place.lat, place.lng]);
                         setShowOriginMenu(false);
                       }}
-                      className="w-full px-3 py-2 text-left hover:bg-slate-800"
+                      className="w-full px-3 py-2 text-left hover:bg-[#F8F7F4]"
                     >
-                      <div className="text-xs font-medium text-white truncate">{place.name}</div>
-                      <div className="text-[10px] text-teal-400 truncate">
+                      <div className="text-xs font-semibold text-[#141821] truncate">{place.name}</div>
+                      <div className="text-[10px] text-[#0F766E] truncate">
                         {place.subtitle} · OSM Live
                       </div>
                     </button>
@@ -1140,7 +1185,7 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                         setOriginCoordsOverride([st.latitude, st.longitude]);
                         setShowOriginMenu(false);
                       }}
-                      className="w-full px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-800 truncate"
+                      className="w-full px-3 py-2 text-left text-xs text-[#141821] hover:bg-[#F8F7F4] truncate"
                     >
                       {st.name}
                     </button>
@@ -1151,7 +1196,7 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
 
             {/* Destination Input */}
             <div className="relative flex items-center gap-2.5 pr-10">
-              <span className="w-2.5 h-2.5 rounded-full bg-purple-400 ring-4 ring-purple-400/20 shrink-0 ml-1" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#7E22CE] ring-4 ring-[#7E22CE]/15 shrink-0 ml-1" />
               <input
                 type="text"
                 value={destText}
@@ -1166,12 +1211,12 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                 }}
                 placeholder="Type any Indian landmark, airport, office, or station..."
                 aria-label="Destination location"
-                className="w-full min-h-[38px] bg-[#0F172A]/80 border border-slate-700/70 focus:border-purple-400 rounded-lg px-3 text-xs font-medium text-white placeholder:text-slate-500 focus:outline-none"
+                className="w-full min-h-[38px] bg-[#F8F7F4] border border-[#E2E0DA] focus:border-[#7E22CE] focus:bg-white rounded-md px-3 text-xs font-medium text-[#141821] placeholder:text-[#6B7280] focus:outline-none"
               />
               {showDestMenu && (
-                <div className="absolute left-5 right-10 top-full mt-1 z-30 bg-[#0F172A] border border-slate-700 rounded-lg shadow-xl overflow-hidden max-h-[260px] overflow-y-auto dark-scroll divide-y divide-slate-800">
+                <div className="absolute left-5 right-10 top-full mt-1 z-30 bg-white border border-[#E2E0DA] rounded-lg shadow-lg overflow-hidden max-h-[260px] overflow-y-auto dark-scroll divide-y divide-[#E2E0DA]/70">
                   {destSearching && (
-                    <div className="px-3 py-2 text-[11px] font-mono text-slate-400">
+                    <div className="px-3 py-2 text-[11px] font-mono text-[#525866]">
                       Searching OpenStreetMap India...
                     </div>
                   )}
@@ -1184,10 +1229,10 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                         setDestCoordsOverride([place.lat, place.lng]);
                         setShowDestMenu(false);
                       }}
-                      className="w-full px-3 py-2 text-left hover:bg-slate-800"
+                      className="w-full px-3 py-2 text-left hover:bg-[#F8F7F4]"
                     >
-                      <div className="text-xs font-medium text-white truncate">{place.name}</div>
-                      <div className="text-[10px] text-teal-400 truncate">
+                      <div className="text-xs font-semibold text-[#141821] truncate">{place.name}</div>
+                      <div className="text-[10px] text-[#0F766E] truncate">
                         {place.subtitle} · OSM Live
                       </div>
                     </button>
@@ -1202,7 +1247,7 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                         setDestCoordsOverride([st.latitude, st.longitude]);
                         setShowDestMenu(false);
                       }}
-                      className="w-full px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-800 truncate"
+                      className="w-full px-3 py-2 text-left text-xs text-[#141821] hover:bg-[#F8F7F4] truncate"
                     >
                       {st.name}
                     </button>
@@ -1217,20 +1262,20 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
               onClick={handleSwapEndpoints}
               aria-label="Swap origin and destination"
               title="Swap origin and destination"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#0F172A] hover:bg-sky-500/20 border border-slate-600 hover:border-sky-400 text-slate-300 hover:text-sky-300 flex items-center justify-center transition-colors"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#F8F7F4] hover:bg-[#EFF6FF] border border-[#E2E0DA] hover:border-[#1D4ED8] text-[#525866] hover:text-[#1D4ED8] flex items-center justify-center transition-colors"
             >
               <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
 
           {/* Comparative Drive vs Transit Summary */}
-          <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-slate-400 px-0.5 tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-[#525866] px-0.5 tabular-nums">
             <span>
-              <span className="text-slate-300 font-medium">{driveCompareMin} min drive</span>
-              <span className="mx-1.5 text-slate-600">/</span>
-              <span className="text-teal-300 font-semibold">{activeRoute.totalMin} min transit</span>
+              <span className="text-[#141821] font-medium">{driveCompareMin} min drive</span>
+              <span className="mx-1.5 text-[#9CA3AF]">/</span>
+              <span className="text-[#0F766E] font-semibold">{activeRoute.totalMin} min transit</span>
             </span>
-            <span className="font-mono text-[11px] text-slate-400">
+            <span className="font-mono text-[11px] text-[#525866]">
               {displayedDistKm} km · {osrmLoading ? 'Routing streets...' : isLiveOsrmActive ? 'OSRM Live Streets' : `Save ${activeRoute.co2SavedKg} kg CO₂`}
             </span>
           </div>
@@ -1252,10 +1297,10 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setActiveFilter(f.id)}
-                className={`min-h-[38px] px-2.5 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                className={`min-h-[36px] px-2.5 py-1.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                   selected
-                    ? 'bg-sky-500/20 border-sky-400/70 text-sky-200'
-                    : 'bg-[#1E293B]/70 border-slate-700/70 text-slate-400 hover:text-slate-100 hover:bg-[#1E293B]'
+                    ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white font-semibold'
+                    : 'bg-white border-[#E2E0DA] text-[#525866] hover:text-[#141821] hover:border-[#141821]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1269,31 +1314,31 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
         {recommendedCard && (
           <div
             onClick={() => setSelectedRouteId(recommendedCard.id)}
-            className={`rounded-xl p-4 space-y-3.5 border transition-colors cursor-pointer ${
+            className={`rounded-lg p-4 space-y-3.5 border transition-colors cursor-pointer bg-white ${
               activeRoute.id === recommendedCard.id
-                ? 'bg-[#1E293B] border-sky-500/60 shadow-lg shadow-sky-950/30'
-                : 'bg-[#172133] border-slate-700/80 hover:border-slate-600'
+                ? 'border-[#1D4ED8] ring-1 ring-[#1D4ED8]/20'
+                : 'border-[#E2E0DA] hover:border-[#141821]'
             }`}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[#1D4ED8] font-medium">
                   Recommended · Fastest Multi-Modal
                 </div>
                 <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-                  <span className="text-2xl font-bold text-white">
+                  <span className="text-2xl font-serif font-semibold text-[#141821]">
                     {recommendedCard.totalMin} min
                   </span>
-                  <span className="text-xs font-mono text-slate-300">
-                    • {recommendedCard.departureWindow}
+                  <span className="text-xs font-mono text-[#525866]">
+                    · {recommendedCard.departureWindow}
                   </span>
                 </div>
               </div>
               <div className="text-right tabular-nums">
-                <div className="text-lg font-mono font-bold text-white">
+                <div className="text-lg font-mono font-semibold text-[#141821]">
                   ₹{recommendedCard.fareInr}
                 </div>
-                <div className="text-[11px] text-teal-300">
+                <div className="text-[11px] font-medium text-[#0F766E]">
                   {recommendedCard.transfers === 0
                     ? 'Direct'
                     : `${recommendedCard.transfers} Transfer`}
@@ -1302,30 +1347,30 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
             </div>
 
             {/* Multi-Leg Visual Breakdown */}
-            <div className="flex flex-wrap items-center gap-y-1.5 gap-x-1.5 text-xs text-slate-200 pt-1">
+            <div className="flex flex-wrap items-center gap-y-1.5 gap-x-1.5 text-xs text-[#141821] pt-1">
               {recommendedCard.legs.map((leg, idx) => (
                 <React.Fragment key={leg.id}>
                   <span className="inline-flex items-center gap-1.5 font-medium">
                     {leg.mode === 'metro' && (
-                      <TrainFront className="w-3.5 h-3.5 text-purple-400 shrink-0" aria-hidden="true" />
+                      <TrainFront className="w-3.5 h-3.5 text-[#7E22CE] shrink-0" aria-hidden="true" />
                     )}
                     {leg.mode === 'scooter' && (
-                      <Bike className="w-3.5 h-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                      <Bike className="w-3.5 h-3.5 text-[#0F766E] shrink-0" aria-hidden="true" />
                     )}
                     {leg.mode === 'walk' && (
-                      <Footprints className="w-3.5 h-3.5 text-slate-300 shrink-0" aria-hidden="true" />
+                      <Footprints className="w-3.5 h-3.5 text-[#525866] shrink-0" aria-hidden="true" />
                     )}
                     {leg.mode === 'bus' && (
-                      <Bus className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                      <Bus className="w-3.5 h-3.5 text-[#B45309] shrink-0" aria-hidden="true" />
                     )}
                     {leg.mode === 'train' && (
-                      <Train className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                      <Train className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" aria-hidden="true" />
                     )}
                     {leg.mode === 'rideshare' && (
-                      <Car className="w-3.5 h-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
+                      <Car className="w-3.5 h-3.5 text-[#4338CA] shrink-0" aria-hidden="true" />
                     )}
                     {leg.mode === 'ferry' && (
-                      <Ship className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+                      <Ship className="w-3.5 h-3.5 text-[#0284C7] shrink-0" aria-hidden="true" />
                     )}
                     <span>
                       {leg.code ? `${leg.code} ` : ''}
@@ -1336,11 +1381,11 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                         : leg.mode === 'walk'
                         ? 'Walk'
                         : leg.label}{' '}
-                      <span className="text-slate-400 font-mono tabular-nums">({leg.durationMin}m)</span>
+                      <span className="text-[#525866] font-mono tabular-nums">({leg.durationMin}m)</span>
                     </span>
                   </span>
                   {idx < recommendedCard.legs.length - 1 && (
-                    <span className="text-slate-500 mx-0.5" aria-hidden="true">
+                    <span className="text-[#9CA3AF] mx-0.5" aria-hidden="true">
                       →
                     </span>
                   )}
@@ -1349,13 +1394,13 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
             </div>
 
             {/* Fare & Live Availability Telemetry */}
-            <div className="pt-2.5 border-t border-slate-700/70 space-y-1 text-xs">
-              <div className="text-slate-300 font-medium tabular-nums">
+            <div className="pt-2.5 border-t border-[#E2E0DA] space-y-1 text-xs">
+              <div className="text-[#141821] font-medium tabular-nums">
                 ₹{recommendedCard.fareInr} total · {recommendedCard.transfers} Transfer ·{' '}
-                <span className="text-teal-300">{recommendedCard.ticketLabel}</span>
+                <span className="text-[#0F766E]">{recommendedCard.ticketLabel}</span>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-400">
-                <Zap className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+              <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#525866]">
+                <Zap className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" aria-hidden="true" />
                 <span>{recommendedCard.telemetryLine}</span>
               </div>
             </div>
@@ -1368,7 +1413,7 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                   e.stopPropagation();
                   handleStartNavigation();
                 }}
-                className="flex-1 min-h-[42px] px-3.5 py-2 rounded-lg bg-[#0EA5E9] hover:bg-[#0284C7] text-slate-950 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                className="flex-1 min-h-[40px] px-3.5 py-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
               >
                 {sentToast ? (
                   <>
@@ -1388,24 +1433,24 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                   e.stopPropagation();
                   onOpenBooking(activeCity.id, primaryMetroSystem?.id);
                 }}
-                className="min-h-[42px] px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                className="min-h-[40px] px-3.5 py-2 rounded-md bg-[#F8F7F4] hover:bg-white border border-[#E2E0DA] hover:border-[#141821] text-[#141821] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
               >
-                <Ticket className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+                <Ticket className="w-3.5 h-3.5 text-[#1D4ED8]" aria-hidden="true" />
                 <span>Buy / View Pass</span>
               </button>
             </div>
 
             {navActive && (
-              <div className="p-2.5 rounded-lg bg-sky-500/10 border border-sky-500/35 flex items-center justify-between gap-2 text-[11px] text-sky-200">
+              <div className="p-2.5 rounded-md bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-between gap-2 text-[11px] text-[#1E3A8A]">
                 <span className="inline-flex items-center gap-1.5">
                   <Smartphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Live step-by-step guidance active on map.</span>
+                  <span>Live step-by-step guidance active on OpenStreetMap.</span>
                 </span>
                 <a
                   href={osrmDirectionsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold text-sky-300 hover:underline whitespace-nowrap"
+                  className="font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
                 >
                   Open OSRM ↗
                 </a>
@@ -1417,8 +1462,8 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
         {/* Alternative Routes & Services List */}
         <div className="space-y-2.5 pt-1">
           <div className="flex items-center justify-between text-xs">
-            <h2 className="font-semibold text-slate-300">Alternative Routes & Services</h2>
-            <span className="text-[11px] font-mono text-slate-500 tabular-nums">
+            <h2 className="font-semibold text-[#141821]">Alternative Routes &amp; Services</h2>
+            <span className="text-[11px] font-mono text-[#525866] tabular-nums">
               {alternativeCards.length} options
             </span>
           </div>
@@ -1431,33 +1476,33 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                   key={route.id}
                   type="button"
                   onClick={() => setSelectedRouteId(route.id)}
-                  className={`w-full text-left p-3.5 rounded-xl border transition-colors space-y-1.5 ${
+                  className={`w-full text-left p-3.5 rounded-lg border transition-colors space-y-1.5 bg-white ${
                     isSelected
-                      ? 'bg-[#1E293B] border-sky-400/70'
-                      : 'bg-[#162032] hover:bg-[#1E293B] border-slate-800 hover:border-slate-700'
+                      ? 'border-[#1D4ED8] ring-1 ring-[#1D4ED8]/20'
+                      : 'border-[#E2E0DA] hover:border-[#141821]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-white truncate">
+                      <div className="text-sm font-semibold text-[#141821] truncate">
                         {route.title}
                       </div>
-                      <div className="text-[11px] text-slate-400 truncate">
+                      <div className="text-[11px] text-[#525866] truncate">
                         {route.subtitle}
                       </div>
                     </div>
                     <div className="text-right shrink-0 tabular-nums">
-                      <div className="text-sm font-mono font-bold text-white">
+                      <div className="text-sm font-mono font-semibold text-[#141821]">
                         {route.totalMin} min
                       </div>
-                      <div className="text-xs font-mono text-sky-300">
+                      <div className="text-xs font-mono font-medium text-[#1D4ED8]">
                         ₹{route.fareInr}
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-400 pt-1 border-t border-slate-800/80">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#525866] pt-1.5 border-t border-[#E2E0DA]/80">
                     <span className="truncate">{route.telemetryLine}</span>
-                    <span className="shrink-0 text-slate-500">{route.departureWindow}</span>
+                    <span className="shrink-0 text-[#525866]">{route.departureWindow}</span>
                   </div>
                 </button>
               );
@@ -1466,10 +1511,10 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
         </div>
       </section>
 
-      {/* RIGHT: Full-Height Dark Vector Map Canvas + Floating Overlays */}
+      {/* RIGHT: Full-Height OpenStreetMap Canvas + Floating Editorial Overlays */}
       <section
-        aria-label="Interactive dark transit map"
-        className="flex-1 relative min-h-[520px] lg:min-h-0 lg:h-screen bg-[#0F172A]"
+        aria-label="Interactive OpenStreetMap transit map"
+        className="flex-1 relative min-h-[520px] lg:min-h-0 lg:h-screen bg-[#EAE8E3]"
       >
         <OpenSourceMap
           center={activeCity.coordinates}
@@ -1490,14 +1535,14 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
           <button
             type="button"
             onClick={onOpenDisruptions}
-            className="w-full px-3.5 py-2 rounded-xl bg-[#0F172A]/90 hover:bg-[#1E293B]/95 backdrop-blur-md border border-slate-700/80 shadow-xl flex items-center gap-2.5 text-left transition-colors"
+            className="w-full px-3.5 py-2 rounded-lg bg-white/95 hover:bg-white backdrop-blur-md border border-[#E2E0DA] shadow-md flex items-center gap-2.5 text-left transition-colors"
           >
-            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+            <AlertTriangle className="w-4 h-4 text-[#B45309] shrink-0" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-semibold text-white truncate">
+              <div className="text-[11px] font-semibold text-[#141821] truncate">
                 System Status · Normal / 1 minor advisory
               </div>
-              <div className="text-[10px] text-slate-400 truncate">
+              <div className="text-[10px] text-[#525866] truncate">
                 {cityAlert
                   ? `${cityAlert.corridor}: ${cityAlert.headline}`
                   : 'All trunk metro corridors operating on schedule'}
@@ -1506,33 +1551,33 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
           </button>
 
           {/* Collapsible Multi-Modal Live Vehicle Tracker Panel */}
-          <div className="w-full bg-[#0F172A]/90 backdrop-blur-md border border-slate-700/80 rounded-xl shadow-xl overflow-hidden">
+          <div className="w-full bg-white/95 backdrop-blur-md border border-[#E2E0DA] rounded-lg shadow-md overflow-hidden">
             <button
               type="button"
               onClick={() => setTrackerExpanded((v) => !v)}
-              className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-slate-100 hover:bg-slate-800/50 transition-colors"
+              className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-[#141821] hover:bg-[#F8F7F4] transition-colors"
             >
               <span className="inline-flex items-center gap-2 min-w-0">
-                <Layers className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                <Layers className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" aria-hidden="true" />
                 <span className="truncate">
                   Live Vehicle Tracker{gtfsRtLiveCount > 0 ? ` · OTD GPS (${gtfsRtLiveCount})` : ''}
                 </span>
               </span>
               {trackerExpanded ? (
-                <ChevronUp className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                <ChevronUp className="w-4 h-4 text-[#525866]" aria-hidden="true" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                <ChevronDown className="w-4 h-4 text-[#525866]" aria-hidden="true" />
               )}
             </button>
 
             {trackerExpanded && (
-              <div className="px-3.5 pb-3 pt-1 border-t border-slate-800/80 grid grid-cols-2 gap-1.5">
+              <div className="px-3.5 pb-3 pt-1.5 border-t border-[#E2E0DA] grid grid-cols-2 gap-1.5">
                 {(
                   [
-                    { key: 'metro', label: 'Metro', dot: 'bg-purple-400' },
-                    { key: 'bus', label: 'Bus', dot: 'bg-amber-400' },
-                    { key: 'micromobility', label: 'Micromobility', dot: 'bg-teal-400' },
-                    { key: 'traffic', label: 'Rail / Traffic', dot: 'bg-sky-400' },
+                    { key: 'metro', label: 'Metro', dot: 'bg-[#7E22CE]' },
+                    { key: 'bus', label: 'Bus', dot: 'bg-[#B45309]' },
+                    { key: 'micromobility', label: 'Micromobility', dot: 'bg-[#0F766E]' },
+                    { key: 'traffic', label: 'Rail / Traffic', dot: 'bg-[#1D4ED8]' },
                   ] as const
                 ).map((layer) => {
                   const active = trackerLayers[layer.key];
@@ -1546,10 +1591,10 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                           [layer.key]: !prev[layer.key],
                         }))
                       }
-                      className={`min-h-[34px] px-2.5 py-1.5 rounded-lg border text-[11px] font-medium flex items-center justify-between gap-1.5 transition-colors whitespace-nowrap ${
+                      className={`min-h-[34px] px-2.5 py-1.5 rounded-md border text-[11px] font-medium flex items-center justify-between gap-1.5 transition-colors whitespace-nowrap ${
                         active
-                          ? 'bg-slate-800/90 border-slate-600 text-white'
-                          : 'bg-[#0B1120]/60 border-slate-800 text-slate-500 hover:text-slate-300'
+                          ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#141821] font-semibold'
+                          : 'bg-[#F8F7F4] border-[#E2E0DA] text-[#525866] hover:text-[#141821]'
                       }`}
                     >
                       <span className="inline-flex items-center gap-1.5 truncate">
@@ -1567,79 +1612,157 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
           </div>
         </div>
 
+        {/* BOTTOM-LEFT OVERLAY: Official Metro Lines Color Legend (Accurate OSM Tracks) */}
+        {trackerLayers.metro && (osmMetro.lines.length > 0 || osmMetro.loading) && (
+          <div className="hidden sm:block absolute bottom-11 left-3.5 z-[35] max-w-[300px] bg-white/95 backdrop-blur-md border border-[#E2E0DA] rounded-lg shadow-md overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setLegendExpanded((v) => !v)}
+              className="w-full px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-semibold text-[#141821] hover:bg-[#F8F7F4] transition-colors"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <TrainFront className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {activeCity.name.split(' ')[0]} Metro Lines
+                  {osmMetro.lines.length > 0 ? ` (${osmMetro.lines.length})` : ''}
+                </span>
+              </span>
+              {legendExpanded ? (
+                <ChevronDown className="w-3.5 h-3.5 text-[#525866] shrink-0" aria-hidden="true" />
+              ) : (
+                <ChevronUp className="w-3.5 h-3.5 text-[#525866] shrink-0" aria-hidden="true" />
+              )}
+            </button>
+
+            {legendExpanded && (
+              <div className="px-2.5 pb-2.5 pt-1.5 border-t border-[#E2E0DA] max-h-[180px] overflow-y-auto space-y-1">
+                {osmMetro.loading && osmMetro.lines.length === 0 ? (
+                  <div className="text-[11px] text-[#525866] py-1">
+                    Aligning live OpenStreetMap tracks…
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap gap-1">
+                      {osmMetro.lines.map((line) => {
+                        const isSelected = highlightedLineId === line.id;
+                        return (
+                          <button
+                            key={line.id}
+                            type="button"
+                            onClick={() =>
+                              setHighlightedLineId((prev) => (prev === line.id ? null : line.id))
+                            }
+                            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[10px] transition-colors ${
+                              isSelected
+                                ? 'bg-[#141821] text-white border-[#141821] font-semibold'
+                                : 'bg-[#F8F7F4] text-[#141821] border-[#E2E0DA] hover:border-[#141821]'
+                            }`}
+                            title={line.name}
+                          >
+                            <span
+                              className="w-2.5 h-1.5 rounded-sm shrink-0"
+                              style={{ backgroundColor: line.colorHex }}
+                            />
+                            <span className="truncate max-w-[120px]">
+                              {line.name.replace(/\s*\([^)]*\)$/, '')}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {highlightedLineId && (
+                      <button
+                        type="button"
+                        onClick={() => setHighlightedLineId(null)}
+                        className="text-[10px] font-medium text-[#1D4ED8] hover:underline pt-0.5"
+                      >
+                        Reset line highlight
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* BOTTOM-RIGHT OVERLAY: Step-by-Step Vertical Route Itinerary Card */}
-        <div className="absolute bottom-3.5 right-3.5 z-[35] w-[calc(100%-28px)] sm:w-[348px] bg-[#0F172A]/92 backdrop-blur-md border border-slate-700/80 rounded-xl shadow-2xl overflow-hidden">
+        <div className="absolute bottom-3.5 right-3.5 z-[35] w-[calc(100%-28px)] sm:w-[348px] bg-white/95 backdrop-blur-md border border-[#E2E0DA] rounded-lg shadow-lg overflow-hidden">
           <button
             type="button"
             onClick={() => setItineraryExpanded((v) => !v)}
-            className="w-full px-4 py-3 flex items-center justify-between gap-3 border-b border-slate-800/80 hover:bg-slate-800/40 transition-colors"
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 border-b border-[#E2E0DA] hover:bg-[#F8F7F4] transition-colors"
           >
             <div className="text-left min-w-0">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-[#1D4ED8] font-medium">
                 Route Itinerary · {activeRoute.totalMin} min
               </div>
-              <div className="text-xs font-semibold text-white truncate mt-0.5 tabular-nums">
+              <div className="text-xs font-semibold text-[#141821] truncate mt-0.5 tabular-nums">
                 {activeRoute.departureWindow} · ₹{activeRoute.fareInr}
               </div>
             </div>
             {itineraryExpanded ? (
-              <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+              <ChevronDown className="w-4 h-4 text-[#525866] shrink-0" aria-hidden="true" />
             ) : (
-              <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+              <ChevronUp className="w-4 h-4 text-[#525866] shrink-0" aria-hidden="true" />
             )}
           </button>
 
           {itineraryExpanded && (
             <div className="p-4 space-y-3 max-h-[260px] overflow-y-auto dark-scroll">
-              {activeRoute.legs.map((leg) => (
-                <div key={leg.id} className="flex items-start gap-3">
-                  {/* Timestamp Column */}
-                  <div className="w-[62px] shrink-0 text-[11px] font-mono text-slate-400 tabular-nums pt-0.5">
-                    {leg.startTime}
-                  </div>
-
-                  {/* Color-coded Vertical Timeline Spine */}
-                  <div className="flex flex-col items-center self-stretch pt-1">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: leg.color }}
-                    />
-                    <span
-                      className="w-0.5 flex-1 my-1 rounded-full opacity-75"
-                      style={{
-                        backgroundColor: leg.color,
-                      }}
-                    />
-                  </div>
-
-                  {/* Step Details */}
-                  <div className="min-w-0 flex-1 pb-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-white truncate">
-                        {leg.code ? `${leg.code} • ` : ''}
-                        {leg.label}
-                      </span>
-                      <span className="text-[11px] font-mono text-slate-400 tabular-nums shrink-0">
-                        {leg.durationMin}m
-                      </span>
+              {activeRoute.legs.map((leg) => {
+                const spineColor =
+                  leg.color.toUpperCase() === '#F8FAFC' || leg.color.toUpperCase() === '#FFFFFF'
+                    ? '#475569'
+                    : leg.color;
+                return (
+                  <div key={leg.id} className="flex items-start gap-3">
+                    {/* Timestamp Column */}
+                    <div className="w-[62px] shrink-0 text-[11px] font-mono text-[#525866] tabular-nums pt-0.5">
+                      {leg.startTime}
                     </div>
-                    <div className="text-[11px] text-slate-300 mt-0.5 truncate">
-                      {leg.fromName} → {leg.toName}
+
+                    {/* Color-coded Vertical Timeline Spine */}
+                    <div className="flex flex-col items-center self-stretch pt-1">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: spineColor }}
+                      />
+                      <span
+                        className="w-0.5 flex-1 my-1 rounded-full opacity-75"
+                        style={{ backgroundColor: spineColor }}
+                      />
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
-                      {leg.instruction}
-                    </p>
+
+                    {/* Step Details */}
+                    <div className="min-w-0 flex-1 pb-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#141821] truncate">
+                          {leg.code ? `${leg.code} • ` : ''}
+                          {leg.label}
+                        </span>
+                        <span className="text-[11px] font-mono text-[#525866] tabular-nums shrink-0">
+                          {leg.durationMin}m
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#141821] mt-0.5 truncate">
+                        {leg.fromName} → {leg.toName}
+                      </div>
+                      <p className="text-[11px] text-[#525866] mt-0.5 leading-snug">
+                        {leg.instruction}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
 
               {/* Final Arrival Row */}
-              <div className="flex items-center gap-3 pt-1 border-t border-slate-800/80">
-                <div className="w-[62px] shrink-0 text-[11px] font-mono font-semibold text-teal-300 tabular-nums">
+              <div className="flex items-center gap-3 pt-2 border-t border-[#E2E0DA]">
+                <div className="w-[62px] shrink-0 text-[11px] font-mono font-semibold text-[#0F766E] tabular-nums">
                   {activeRoute.legs[activeRoute.legs.length - 1]?.endTime}
                 </div>
-                <Clock className="w-3.5 h-3.5 text-teal-400 shrink-0" aria-hidden="true" />
-                <div className="text-xs font-semibold text-white truncate">
+                <Clock className="w-3.5 h-3.5 text-[#0F766E] shrink-0" aria-hidden="true" />
+                <div className="text-xs font-semibold text-[#141821] truncate">
                   Arrive at {destText}
                 </div>
               </div>

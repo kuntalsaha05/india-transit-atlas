@@ -3,11 +3,15 @@ import L from 'leaflet';
 
 export interface OpenMapPolyline {
   id: string;
-  coordinates: [number, number][];
+  coordinates?: [number, number][];
+  segments?: [number, number][][];
   color: string;
   weight?: number;
   dashArray?: string;
   opacity?: number;
+  casingOpacity?: number;
+  layerRole?: 'network' | 'route';
+  interactive?: boolean;
   label?: string;
   sublabel?: string;
   onClick?: () => void;
@@ -144,6 +148,12 @@ export const OpenSourceMap: React.FC<OpenSourceMapProps> = ({
       maxZoom: layerConf.maxZoom,
     }).addTo(map);
 
+    // Dedicated panes so active trip legs always render cleanly above background metro network tracks
+    const networkPane = map.createPane('metroNetworkPane');
+    networkPane.style.zIndex = '410';
+    const routePane = map.createPane('activeRoutePane');
+    routePane.style.zIndex = '430';
+
     const group = L.layerGroup().addTo(map);
 
     mapRef.current = map;
@@ -228,40 +238,80 @@ export const OpenSourceMap: React.FC<OpenSourceMapProps> = ({
 
     const isDarkTiles = tileStyle === 'carto-dark';
     const haloColor = isDarkTiles ? '#0B1120' : '#FFFFFF';
-    const popupTitleColor = '#F8FAFC';
-    const popupSubColor = '#94A3B8';
+    const popupTitleColor = '#141821';
+    const popupSubColor = '#525866';
 
-    for (const line of polylines) {
-      if (line.coordinates.length < 2) continue;
+    const orderedLines = [...polylines].sort((a, b) => {
+      const rankA = a.layerRole === 'route' ? 1 : 0;
+      const rankB = b.layerRole === 'route' ? 1 : 0;
+      return rankA - rankB;
+    });
+
+    for (const line of orderedLines) {
+      const validSegments = line.segments
+        ? line.segments.filter((seg) => Array.isArray(seg) && seg.length >= 2)
+        : line.coordinates && line.coordinates.length >= 2
+        ? [line.coordinates]
+        : [];
+      if (validSegments.length === 0) continue;
+
+      const latLngs: L.LatLngExpression[][] = validSegments;
+      const paneName = line.layerRole === 'route' ? 'activeRoutePane' : 'metroNetworkPane';
 
       const isLightStroke =
         line.color.toUpperCase() === '#F8FAFC' || line.color.toUpperCase() === '#FFFFFF';
       const strokeColor = !isDarkTiles && isLightStroke ? '#1E293B' : line.color;
+      const baseWeight = line.weight ?? 4;
+      const strokeOpacity = line.opacity ?? 0.95;
+      const haloOpacity =
+        line.casingOpacity ??
+        Math.min(0.92, Math.max(0.28, (line.dashArray ? 0.78 : 0.9) * strokeOpacity));
 
-      // Crisp contrast halo for visibility over OpenStreetMap road networks
-      L.polyline(line.coordinates, {
+      // Crisp contrast casing halo so accurate colored metro tracks sit cleanly above OSM roads & rails
+      L.polyline(latLngs, {
+        pane: paneName,
         color: haloColor,
-        weight: (line.weight ?? 4) + 3.5,
-        opacity: line.dashArray ? 0.8 : 0.88,
+        weight: baseWeight + 3,
+        opacity: haloOpacity,
         lineCap: 'round',
         lineJoin: 'round',
+        interactive: false,
       }).addTo(group);
 
-      const poly = L.polyline(line.coordinates, {
+      const poly = L.polyline(latLngs, {
+        pane: paneName,
         color: strokeColor,
-        weight: line.weight ?? 4,
-        opacity: line.opacity ?? 0.95,
+        weight: baseWeight,
+        opacity: strokeOpacity,
         dashArray: line.dashArray,
         lineCap: 'round',
         lineJoin: 'round',
+        interactive: line.interactive !== false,
       }).addTo(group);
 
       if (line.label) {
+        const swatch = `<span style="display:inline-block;width:9px;height:9px;border-radius:9999px;background:${escapeHtml(
+          strokeColor
+        )};margin-right:6px;vertical-align:middle;border:1px solid rgba(15,23,42,0.22);"></span>`;
         poly.bindPopup(
-          `<div style="min-width:160px;font-family:Plus Jakarta Sans,sans-serif;">
-            <div style="font-weight:700;font-size:13px;color:${popupTitleColor};">${escapeHtml(line.label)}</div>
-            ${line.sublabel ? `<div style="font-size:11px;color:${popupSubColor};margin-top:2px;">${escapeHtml(line.sublabel)}</div>` : ''}
+          `<div style="min-width:170px;font-family:Plus Jakarta Sans,sans-serif;">
+            <div style="font-weight:700;font-size:13px;color:${popupTitleColor};">${swatch}${escapeHtml(
+              line.label
+            )}</div>
+            ${
+              line.sublabel
+                ? `<div style="font-size:11px;color:${popupSubColor};margin-top:3px;line-height:1.4;">${escapeHtml(
+                    line.sublabel
+                  )}</div>`
+                : ''
+            }
           </div>`
+        );
+        poly.bindTooltip(
+          `<span style="font-family:Plus Jakarta Sans,sans-serif;font-size:11px;font-weight:600;color:${popupTitleColor};">${swatch}${escapeHtml(
+            line.label
+          )}</span>`,
+          { sticky: true, direction: 'top', opacity: 0.96 }
         );
       }
 
@@ -351,11 +401,11 @@ export const OpenSourceMap: React.FC<OpenSourceMapProps> = ({
   const osmUrl = `https://www.openstreetmap.org/#map=${zoom}/${center[0].toFixed(4)}/${center[1].toFixed(4)}`;
 
   return (
-    <div className={`relative w-full ${heightClass} bg-[#0F172A]`}>
+    <div className={`relative w-full ${heightClass} bg-[#EAE8E3]`}>
       <div ref={containerRef} className="w-full h-full" />
 
       {showTileSwitcher && (
-        <div className="absolute top-2.5 right-2.5 z-[30] flex flex-wrap items-center justify-end gap-1 bg-[#0F172A]/90 backdrop-blur-md border border-slate-700/80 rounded-lg p-1 shadow-lg max-w-[calc(100%-56px)]">
+        <div className="absolute top-2.5 right-2.5 z-[30] flex flex-wrap items-center justify-end gap-1 bg-white/95 backdrop-blur-md border border-[#E2E0DA] rounded-lg p-1 shadow-sm max-w-[calc(100%-56px)]">
           {(Object.keys(TILE_LAYERS) as TileStyleId[]).map((id) => (
             <button
               key={id}
@@ -363,8 +413,8 @@ export const OpenSourceMap: React.FC<OpenSourceMapProps> = ({
               onClick={() => setTileStyle(id)}
               className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
                 tileStyle === id
-                  ? 'bg-sky-500 text-slate-950 font-semibold'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                  ? 'bg-[#1D4ED8] text-white font-semibold'
+                  : 'text-[#525866] hover:text-[#141821] hover:bg-[#F8F7F4]'
               }`}
             >
               {TILE_LAYERS[id].label}
@@ -376,8 +426,8 @@ export const OpenSourceMap: React.FC<OpenSourceMapProps> = ({
               onClick={() => setInternalRailTracks((prev) => !prev)}
               className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors whitespace-nowrap ${
                 showRailTracks
-                  ? 'bg-amber-500 text-slate-950 border-amber-400 font-semibold'
-                  : 'bg-slate-800/80 text-slate-300 border-slate-700 hover:text-white'
+                  ? 'bg-[#B45309] text-white border-[#B45309] font-semibold'
+                  : 'bg-[#F8F7F4] text-[#525866] border-[#E2E0DA] hover:text-[#141821]'
               }`}
               title="Toggle OpenRailwayMap track & metro rail infrastructure layer"
             >
@@ -392,7 +442,7 @@ export const OpenSourceMap: React.FC<OpenSourceMapProps> = ({
           href={osmUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="absolute bottom-2.5 left-2.5 z-[30] px-2.5 py-1 text-[10px] font-mono text-slate-200 bg-[#0F172A]/85 hover:bg-[#1E293B] border border-slate-700/80 rounded-md shadow-xs transition-colors"
+          className="absolute bottom-2.5 left-2.5 z-[30] px-2.5 py-1 text-[10px] font-mono text-[#141821] bg-white/95 hover:bg-[#F8F7F4] border border-[#E2E0DA] rounded-md shadow-xs transition-colors"
         >
           OpenStreetMap ↗
         </a>

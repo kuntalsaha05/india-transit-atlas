@@ -7,6 +7,10 @@ import {
   resolveTrainStops,
 } from '../data/indianRailwaysCatalog';
 import type { UnifiedIssuedTicket, UnifiedTicketCategory } from '../types/unifiedGateway';
+import {
+  OSM_METRO_CITY_BBOXES,
+  fetchOsmMetroLinesForCity,
+} from './osmMetroLines';
 
 const PHOTON_ENDPOINT = 'https://photon.komoot.io/api';
 const OSRM_BASE = 'https://router.project-osrm.org/route/v1';
@@ -927,6 +931,21 @@ async function handleStaticApiRequest(
       reason: 'IST timetable telemetry active in static GitHub Pages mode.',
       vehicles: [],
     });
+  }
+
+  if (apiPath === '/api/free-live/osm-metro-lines' && method === 'GET') {
+    const cityId = sanitizeText(searchParams.get('cityId'), 32).toLowerCase();
+    if (!cityId || !Object.prototype.hasOwnProperty.call(OSM_METRO_CITY_BBOXES, cityId)) {
+      return jsonResponse(
+        {
+          error: 'Valid allowlisted Indian metro cityId is required.',
+          allowedCities: Object.keys(OSM_METRO_CITY_BBOXES),
+        },
+        400
+      );
+    }
+    const result = await fetchOsmMetroLinesForCity(cityId, origFetch);
+    return jsonResponse(result);
   }
 
   // 2. Unified In-App Transit & Railways Control API

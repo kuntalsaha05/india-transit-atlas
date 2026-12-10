@@ -182,7 +182,7 @@ function TransitGoShell() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#0B1120] text-slate-100 pb-16 lg:pb-0">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F8F7F4] text-[#141821] pb-16 lg:pb-0">
       <TransitGoSidebar
         activeView={activeView}
         activeCityId={activeCityId}

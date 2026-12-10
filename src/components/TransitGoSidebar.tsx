@@ -56,23 +56,23 @@ export const TransitGoSidebar: React.FC<TransitGoSidebarProps> = ({
 }) => {
   return (
     <>
-      {/* Desktop Fixed Vertical Rail */}
-      <aside className="hidden lg:flex lg:flex-col w-[236px] shrink-0 h-screen sticky top-0 bg-[#0B1120] border-r border-slate-800/90 text-slate-200 select-none z-40">
+      {/* Desktop Fixed Vertical Rail — Unified Editorial Atlas Surface */}
+      <aside className="hidden lg:flex lg:flex-col w-[240px] shrink-0 h-screen sticky top-0 bg-white border-r border-[#E2E0DA] text-[#141821] select-none z-40">
         {/* Brand Header */}
-        <div className="px-4 pt-5 pb-4 border-b border-slate-800/80 space-y-3.5">
+        <div className="px-4 pt-5 pb-4 border-b border-[#E2E0DA] space-y-3.5">
           <button
             type="button"
             onClick={() => onSelectView('plan-route')}
             className="w-full flex items-center gap-2.5 text-left group"
           >
-            <div className="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-500/40 flex items-center justify-center shrink-0">
-              <Compass className="w-5 h-5 text-sky-400" aria-hidden="true" />
+            <div className="w-9 h-9 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center shrink-0">
+              <Compass className="w-5 h-5 text-[#1D4ED8]" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <div className="text-[17px] font-bold tracking-tight text-white leading-none">
+              <div className="text-[17px] font-serif font-semibold tracking-tight text-[#141821] leading-none">
                 TransitGo
               </div>
-              <div className="text-[11px] text-slate-400 mt-1 truncate">
+              <div className="text-[11px] font-mono text-[#525866] mt-1 truncate">
                 India Transit Atlas
               </div>
             </div>
@@ -84,10 +84,10 @@ export const TransitGoSidebar: React.FC<TransitGoSidebarProps> = ({
               aria-label="Active Indian city hub"
               value={activeCityId}
               onChange={(e) => onChangeCity(e.target.value)}
-              className="flex-1 min-w-0 min-h-[36px] bg-[#111827] hover:bg-[#1E293B] border border-slate-700/80 rounded-lg px-2.5 text-xs font-medium text-slate-100 focus:outline-none focus:border-sky-500 transition-colors"
+              className="flex-1 min-w-0 min-h-[36px] bg-[#F8F7F4] hover:bg-white border border-[#E2E0DA] rounded-md px-2.5 text-xs font-medium text-[#141821] focus:outline-none focus:border-[#1D4ED8] transition-colors"
             >
               {cities.map((c) => (
-                <option key={c.id} value={c.id} className="bg-[#0F172A] text-slate-100">
+                <option key={c.id} value={c.id} className="bg-white text-[#141821]">
                   {c.name.replace(' (NCR)', '').replace(' (MMR)', '')}
                 </option>
               ))}
@@ -96,8 +96,8 @@ export const TransitGoSidebar: React.FC<TransitGoSidebarProps> = ({
               type="button"
               onClick={onOpenSearch}
               aria-label="Global search"
-              title="Search cities, stations, lines"
-              className="min-w-[36px] min-h-[36px] flex items-center justify-center bg-[#111827] hover:bg-[#1E293B] border border-slate-700/80 rounded-lg text-slate-300 hover:text-white transition-colors shrink-0"
+              title="Search cities, stations, lines, trains"
+              className="min-w-[36px] min-h-[36px] flex items-center justify-center bg-[#F8F7F4] hover:bg-[#EFF6FF] border border-[#E2E0DA] hover:border-[#BFDBFE] rounded-md text-[#525866] hover:text-[#1D4ED8] transition-colors shrink-0"
             >
               <Search className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -114,21 +114,21 @@ export const TransitGoSidebar: React.FC<TransitGoSidebarProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectView(item.id)}
-                className={`w-full min-h-[42px] px-3 py-2 rounded-lg flex items-center justify-between gap-2 text-[13px] font-medium transition-colors whitespace-nowrap ${
+                className={`w-full min-h-[40px] px-3 py-2 rounded-md flex items-center justify-between gap-2 text-[13px] font-medium transition-colors whitespace-nowrap ${
                   isActive
-                    ? 'bg-sky-500/15 text-sky-300 border border-sky-500/35'
-                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/70 border border-transparent'
+                    ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] font-semibold'
+                    : 'text-[#525866] hover:text-[#141821] hover:bg-[#F8F7F4] border border-transparent'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
                   <Icon
-                    className={`w-4 h-4 shrink-0 ${isActive ? 'text-sky-400' : 'text-slate-400'}`}
+                    className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#1D4ED8]' : 'text-[#64748B]'}`}
                     aria-hidden="true"
                   />
                   <span className="truncate">{item.label}</span>
                 </span>
                 {item.id === 'disruptions' && disruptionCount > 0 && (
-                  <span className="text-[11px] font-mono tabular-nums text-amber-400 shrink-0">
+                  <span className="text-[11px] font-mono tabular-nums font-semibold text-[#B45309] shrink-0">
                     {disruptionCount}
                   </span>
                 )}
@@ -138,14 +138,14 @@ export const TransitGoSidebar: React.FC<TransitGoSidebarProps> = ({
         </nav>
 
         {/* Bottom-Anchored Settings & User Profile (Alex) */}
-        <div className="p-3 border-t border-slate-800/80 space-y-1.5">
+        <div className="p-3 border-t border-[#E2E0DA] space-y-1.5">
           <button
             type="button"
             onClick={() => onSelectView('settings')}
-            className={`w-full min-h-[40px] px-3 py-2 rounded-lg flex items-center gap-2.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
+            className={`w-full min-h-[40px] px-3 py-2 rounded-md flex items-center gap-2.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
               activeView === 'settings'
-                ? 'bg-slate-800 text-white border border-slate-700'
-                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/70 border border-transparent'
+                ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] font-semibold'
+                : 'text-[#525866] hover:text-[#141821] hover:bg-[#F8F7F4] border border-transparent'
             }`}
           >
             <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -155,31 +155,33 @@ export const TransitGoSidebar: React.FC<TransitGoSidebarProps> = ({
           <button
             type="button"
             onClick={() => onSelectView('tickets')}
-            className="w-full px-3 py-2.5 rounded-lg bg-[#111827] hover:bg-[#1E293B] border border-slate-800 flex items-center gap-2.5 text-left transition-colors"
+            className="w-full px-3 py-2.5 rounded-lg bg-[#F8F7F4] hover:bg-[#EFF6FF]/60 border border-[#E2E0DA] flex items-center gap-2.5 text-left transition-colors"
             title="View Alex's NCMC Wallet & Saved Passes"
           >
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sky-500 to-teal-400 text-slate-950 font-bold text-xs flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-full bg-[#1D4ED8] text-white font-semibold text-xs flex items-center justify-center shrink-0">
               AX
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-white truncate">Alex</div>
-              <div className="text-[11px] text-slate-400 truncate">Unified NCMC Pass</div>
+              <div className="text-xs font-semibold text-[#141821] truncate">Alex</div>
+              <div className="text-[11px] text-[#525866] truncate">Unified NCMC Pass</div>
             </div>
           </button>
         </div>
       </aside>
 
       {/* Mobile Top Compact Header */}
-      <header className="lg:hidden sticky top-0 z-40 bg-[#0B1120]/95 backdrop-blur-md border-b border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
+      <header className="lg:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E2E0DA] px-3.5 py-2.5 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => onSelectView('plan-route')}
           className="flex items-center gap-2 text-left"
         >
-          <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/40 flex items-center justify-center">
-            <Compass className="w-4 h-4 text-sky-400" aria-hidden="true" />
+          <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center">
+            <Compass className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
           </div>
-          <span className="text-base font-bold text-white tracking-tight">TransitGo</span>
+          <span className="text-base font-serif font-semibold text-[#141821] tracking-tight">
+            TransitGo
+          </span>
         </button>
 
         <div className="flex items-center gap-1.5">
@@ -187,7 +189,7 @@ export const TransitGoSidebar: React.FC<TransitGoSidebarProps> = ({
             aria-label="Select city hub"
             value={activeCityId}
             onChange={(e) => onChangeCity(e.target.value)}
-            className="min-h-[38px] max-w-[132px] bg-[#111827] border border-slate-700 rounded-lg px-2 text-xs text-slate-100"
+            className="min-h-[38px] max-w-[132px] bg-[#F8F7F4] border border-[#E2E0DA] rounded-md px-2 text-xs text-[#141821]"
           >
             {cities.map((c) => (
               <option key={c.id} value={c.id}>
@@ -199,7 +201,7 @@ export const TransitGoSidebar: React.FC<TransitGoSidebarProps> = ({
             type="button"
             onClick={onOpenSearch}
             aria-label="Search"
-            className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg bg-[#111827] border border-slate-700 text-slate-200"
+            className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-md bg-[#F8F7F4] border border-[#E2E0DA] text-[#141821]"
           >
             <Search className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -207,10 +209,10 @@ export const TransitGoSidebar: React.FC<TransitGoSidebarProps> = ({
             type="button"
             onClick={() => onSelectView('settings')}
             aria-label="Settings"
-            className={`min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg border ${
+            className={`min-w-[38px] min-h-[38px] flex items-center justify-center rounded-md border ${
               activeView === 'settings'
-                ? 'bg-sky-500/20 border-sky-500 text-sky-300'
-                : 'bg-[#111827] border-slate-700 text-slate-200'
+                ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]'
+                : 'bg-[#F8F7F4] border-[#E2E0DA] text-[#141821]'
             }`}
           >
             <Settings className="w-4 h-4" aria-hidden="true" />
@@ -221,7 +223,7 @@ export const TransitGoSidebar: React.FC<TransitGoSidebarProps> = ({
       {/* Mobile Fixed Thumb-Zone Bottom Tab Bar */}
       <nav
         aria-label="Mobile TransitGo navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B1120]/96 backdrop-blur-md border-t border-slate-800 pb-safe"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E2E0DA] pb-safe"
       >
         <div className="grid grid-cols-6">
           {NAV_ITEMS.map((item) => {
@@ -233,7 +235,7 @@ export const TransitGoSidebar: React.FC<TransitGoSidebarProps> = ({
                 type="button"
                 onClick={() => onSelectView(item.id)}
                 className={`min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors ${
-                  isActive ? 'text-sky-400' : 'text-slate-400'
+                  isActive ? 'text-[#1D4ED8] font-semibold' : 'text-[#525866]'
                 }`}
               >
                 <Icon className="w-4 h-4" aria-hidden="true" />

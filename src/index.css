@@ -10,18 +10,18 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #0B1120;
-    color: #F1F5F9;
+    background-color: #F8F7F4;
+    color: #141821;
     scroll-behavior: smooth;
   }
 
   body {
-    background-color: #0B1120;
-    color: #F1F5F9;
+    background-color: #F8F7F4;
+    color: #141821;
   }
 
-  h1, h2, h3, .font-editorial {
-    font-family: var(--font-sans);
+  .font-editorial {
+    font-family: var(--font-serif);
   }
 }
 
@@ -33,7 +33,7 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Refined dark scrollbars for high-density split panels */
+/* Refined light scrollbars for high-density split panels */
 .dark-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -42,18 +42,18 @@
   background: transparent;
 }
 .dark-scroll::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.24);
+  background: rgba(82, 88, 102, 0.24);
   border-radius: 9999px;
 }
 .dark-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.42);
+  background: rgba(20, 24, 33, 0.42);
 }
 
 /* Ensure Leaflet map layers stay beneath modals and floating overlays */
 .leaflet-container {
   font-family: var(--font-sans);
   z-index: 10;
-  background: #0F172A;
+  background: #EAE8E3;
 }
 
 .leaflet-pane {
@@ -66,36 +66,36 @@
 }
 
 .leaflet-control-zoom a {
-  background-color: #0F172A !important;
-  color: #E2E8F0 !important;
-  border-color: #334155 !important;
+  background-color: #FFFFFF !important;
+  color: #141821 !important;
+  border-color: #E2E0DA !important;
 }
 
 .leaflet-control-zoom a:hover {
-  background-color: #1E293B !important;
-  color: #FFFFFF !important;
+  background-color: #F8F7F4 !important;
+  color: #1D4ED8 !important;
 }
 
 .leaflet-control-attribution {
-  background: rgba(15, 23, 42, 0.78) !important;
-  color: #94A3B8 !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  color: #525866 !important;
   font-size: 10px !important;
 }
 
 .leaflet-control-attribution a {
-  color: #38BDF8 !important;
+  color: #1D4ED8 !important;
 }
 
 .leaflet-popup-content-wrapper {
   border-radius: 10px;
-  border: 1px solid #334155;
-  background-color: #0F172A;
-  color: #F8FAFC;
-  box-shadow: 0 12px 28px -4px rgba(2, 6, 23, 0.65);
+  border: 1px solid #E2E0DA;
+  background-color: #FFFFFF;
+  color: #141821;
+  box-shadow: 0 10px 24px -4px rgba(20, 24, 33, 0.14);
 }
 
 .leaflet-popup-tip {
-  background-color: #0F172A;
+  background-color: #FFFFFF;
 }
 
 .leaflet-popup-content {
