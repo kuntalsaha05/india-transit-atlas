@@ -1478,8 +1478,8 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
           markers={mapMarkers}
           fitBoundsPoints={fitBoundsPoints}
           heightClass="h-[520px] lg:h-full"
-          defaultTileStyle="carto-dark"
-          darkMode={true}
+          defaultTileStyle="osm-standard"
+          darkMode={false}
           showTileSwitcher={false}
           externalRailOverlay={trackerLayers.traffic}
         />

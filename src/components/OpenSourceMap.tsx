@@ -40,7 +40,7 @@ export interface OpenMapMarker {
   onClick?: () => void;
 }
 
-export type TileStyleId = 'carto-dark' | 'osm-standard' | 'carto-light' | 'osm-hot' | 'open-topo';
+export type TileStyleId = 'osm-standard' | 'osm-hot' | 'open-topo' | 'carto-dark' | 'carto-light';
 
 interface OpenSourceMapProps {
   center: [number, number];
@@ -61,16 +61,28 @@ const TILE_LAYERS: Record<
   TileStyleId,
   { label: string; url: string; attribution: string; maxZoom: number }
 > = {
+  'osm-standard': {
+    label: 'OpenStreetMap',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors (ODbL)',
+    maxZoom: 19,
+  },
+  'osm-hot': {
+    label: 'OSM Humanitarian',
+    url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+    attribution: '&copy; OpenStreetMap contributors, Humanitarian OSM Team',
+    maxZoom: 19,
+  },
+  'open-topo': {
+    label: 'OpenTopoMap',
+    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; OpenStreetMap contributors, SRTM &copy; OpenTopoMap',
+    maxZoom: 17,
+  },
   'carto-dark': {
     label: 'Dark Vector',
     url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
     attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-    maxZoom: 19,
-  },
-  'osm-standard': {
-    label: 'OpenStreetMap',
-    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-    attribution: '&copy; OpenStreetMap contributors (ODbL)',
     maxZoom: 19,
   },
   'carto-light': {
@@ -78,18 +90,6 @@ const TILE_LAYERS: Record<
     url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
     attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
     maxZoom: 19,
-  },
-  'osm-hot': {
-    label: 'Transit Relief',
-    url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
-    attribution: '&copy; OpenStreetMap contributors, HOT',
-    maxZoom: 19,
-  },
-  'open-topo': {
-    label: 'Topo',
-    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-    attribution: '&copy; OpenStreetMap contributors, SRTM &copy; OpenTopoMap',
-    maxZoom: 17,
   },
 };
 
@@ -109,8 +109,8 @@ export const OpenSourceMap: React.FC<OpenSourceMapProps> = ({
   heightClass = 'h-[420px]',
   fitBoundsPoints,
   showTileSwitcher = true,
-  defaultTileStyle = 'carto-dark',
-  darkMode = true,
+  defaultTileStyle = 'osm-standard',
+  darkMode = false,
   externalRailOverlay,
   hideOsmLink = false,
 }) => {
@@ -226,24 +226,29 @@ export const OpenSourceMap: React.FC<OpenSourceMapProps> = ({
     if (!group) return;
     group.clearLayers();
 
-    const haloColor = darkMode ? '#0B1120' : '#FFFFFF';
+    const isDarkTiles = tileStyle === 'carto-dark';
+    const haloColor = isDarkTiles ? '#0B1120' : '#FFFFFF';
     const popupTitleColor = '#F8FAFC';
     const popupSubColor = '#94A3B8';
 
     for (const line of polylines) {
       if (line.coordinates.length < 2) continue;
 
-      // Subtle under-glow / contrast halo
+      const isLightStroke =
+        line.color.toUpperCase() === '#F8FAFC' || line.color.toUpperCase() === '#FFFFFF';
+      const strokeColor = !isDarkTiles && isLightStroke ? '#1E293B' : line.color;
+
+      // Crisp contrast halo for visibility over OpenStreetMap road networks
       L.polyline(line.coordinates, {
         color: haloColor,
-        weight: (line.weight ?? 4) + 3,
-        opacity: line.dashArray ? 0.45 : 0.78,
+        weight: (line.weight ?? 4) + 3.5,
+        opacity: line.dashArray ? 0.8 : 0.88,
         lineCap: 'round',
         lineJoin: 'round',
       }).addTo(group);
 
       const poly = L.polyline(line.coordinates, {
-        color: line.color,
+        color: strokeColor,
         weight: line.weight ?? 4,
         opacity: line.opacity ?? 0.95,
         dashArray: line.dashArray,
@@ -341,7 +346,7 @@ export const OpenSourceMap: React.FC<OpenSourceMapProps> = ({
 
       layer.addTo(group);
     }
-  }, [polylines, markers, darkMode]);
+  }, [polylines, markers, darkMode, tileStyle]);
 
   const osmUrl = `https://www.openstreetmap.org/#map=${zoom}/${center[0].toFixed(4)}/${center[1].toFixed(4)}`;
 
