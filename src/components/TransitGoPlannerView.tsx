@@ -1,0 +1,1368 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowUpDown,
+  Bike,
+  Bus,
+  Car,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Footprints,
+  Layers,
+  LocateFixed,
+  Navigation,
+  Ship,
+  Smartphone,
+  Ticket,
+  Train,
+  TrainFront,
+  Zap,
+} from 'lucide-react';
+import { useTransitData } from '../context/TransitDataContext';
+import { LiveTransitVehicle, Station } from '../types/transit';
+import { haversineKm } from '../utils/geoLocation';
+import { OpenMapMarker, OpenMapPolyline, OpenSourceMap } from './OpenSourceMap';
+
+type FilterMode = 'all' | 'metro' | 'bus' | 'scooter' | 'train' | 'rideshare' | 'ferry';
+
+interface RouteLeg {
+  id: string;
+  mode: 'metro' | 'scooter' | 'walk' | 'bus' | 'train' | 'rideshare' | 'ferry';
+  label: string;
+  code?: string;
+  durationMin: number;
+  startTime: string;
+  endTime: string;
+  fromName: string;
+  toName: string;
+  instruction: string;
+  color: string;
+  dashArray?: string;
+  weight?: number;
+  coordinates: [number, number][];
+}
+
+interface RouteOption {
+  id: string;
+  title: string;
+  subtitle: string;
+  modes: FilterMode[];
+  isRecommended?: boolean;
+  totalMin: number;
+  departureWindow: string;
+  fareInr: number;
+  transfers: number;
+  ticketLabel: string;
+  telemetryLine: string;
+  co2SavedKg: number;
+  legs: RouteLeg[];
+  transferPoints: { lat: number; lng: number; name: string; color: string }[];
+}
+
+interface AlertSummary {
+  id: string;
+  cityName: string;
+  corridor: string;
+  severity: string;
+  headline: string;
+}
+
+interface TransitGoPlannerViewProps {
+  activeCityId: string;
+  userCoords: [number, number] | null;
+  initialOriginName?: string | null;
+  initialDestName?: string | null;
+  routePresetNonce?: number;
+  onRequestLocate: () => void;
+  onOpenBooking: (cityId?: string, systemId?: string) => void;
+  onOpenDisruptions: () => void;
+}
+
+const MODAL_FILTERS: {
+  id: FilterMode;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'all', label: 'All Routes', icon: Layers },
+  { id: 'metro', label: 'Metro', icon: TrainFront },
+  { id: 'bus', label: 'Bus', icon: Bus },
+  { id: 'scooter', label: 'Bike & Scooter', icon: Bike },
+  { id: 'train', label: 'Train', icon: Train },
+  { id: 'rideshare', label: 'Rideshare', icon: Car },
+  { id: 'ferry', label: 'Ferry', icon: Ship },
+];
+
+function formatIstClock(date: Date): string {
+  return date.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+function addMinutes(base: Date, mins: number): Date {
+  return new Date(base.getTime() + mins * 60_000);
+}
+
+function interpolatePath(
+  a: [number, number],
+  b: [number, number],
+  bendLat = 0,
+  bendLng = 0
+): [number, number][] {
+  const mid1: [number, number] = [
+    a[0] + (b[0] - a[0]) * 0.35 + bendLat,
+    a[1] + (b[1] - a[1]) * 0.35 + bendLng,
+  ];
+  const mid2: [number, number] = [
+    a[0] + (b[0] - a[0]) * 0.7 + bendLat * 0.6,
+    a[1] + (b[1] - a[1]) * 0.7 + bendLng * 0.6,
+  ];
+  return [a, mid1, mid2, b];
+}
+
+export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
+  activeCityId,
+  userCoords,
+  initialOriginName = null,
+  initialDestName = null,
+  routePresetNonce = 0,
+  onRequestLocate,
+  onOpenBooking,
+  onOpenDisruptions,
+}) => {
+  const { cities, systems, lines, stations, ticketingProfiles } = useTransitData();
+
+  const activeCity = useMemo(
+    () => cities.find((c) => c.id === activeCityId) ?? cities[0],
+    [cities, activeCityId]
+  );
+
+  const cityStations = useMemo(
+    () => stations.filter((s) => s.cityId === activeCity.id),
+    [stations, activeCity.id]
+  );
+
+  const cityLines = useMemo(
+    () => lines.filter((l) => l.cityId === activeCity.id),
+    [lines, activeCity.id]
+  );
+
+  const primaryMetroSystem = useMemo(
+    () =>
+      systems.find((s) => s.cityId === activeCity.id && s.modeId === 'metro-rail') ??
+      systems.find((s) => s.cityId === activeCity.id),
+    [systems, activeCity.id]
+  );
+
+  const primaryTicket = useMemo(
+    () =>
+      ticketingProfiles.find((t) => t.systemId === primaryMetroSystem?.id) ??
+      ticketingProfiles.find((t) => t.cityId === activeCity.id) ??
+      ticketingProfiles[0],
+    [ticketingProfiles, primaryMetroSystem, activeCity.id]
+  );
+
+  // Origin & Destination state
+  const [originText, setOriginText] = useState<string>('Current Location (Home)');
+  const [destText, setDestText] = useState<string>('Work (Downtown)');
+  const [selectedOriginStationId, setSelectedOriginStationId] = useState<string>('home');
+  const [selectedDestStationId, setSelectedDestStationId] = useState<string>('work');
+  const [showOriginMenu, setShowOriginMenu] = useState(false);
+  const [showDestMenu, setShowDestMenu] = useState(false);
+
+  // Filter & selection state
+  const [activeFilter, setActiveFilter] = useState<FilterMode>('all');
+  const [selectedRouteId, setSelectedRouteId] = useState<string>('recommended-hybrid');
+  const [navActive, setNavActive] = useState(false);
+  const [sentToast, setSentToast] = useState(false);
+
+  // Floating map overlay controls
+  const [trackerExpanded, setTrackerExpanded] = useState(true);
+  const [itineraryExpanded, setItineraryExpanded] = useState(true);
+  const [trackerLayers, setTrackerLayers] = useState({
+    metro: true,
+    bus: true,
+    micromobility: true,
+    traffic: false,
+  });
+
+  // Live backend vehicles & system alerts
+  const [liveVehicles, setLiveVehicles] = useState<LiveTransitVehicle[]>([]);
+  const [cityAlert, setCityAlert] = useState<AlertSummary | null>(null);
+  const [nowTick, setNowTick] = useState<Date>(() => new Date());
+
+  // Keep live IST clock fresh every 30s
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick(new Date()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Reset origin/destination display names when city switches (or apply explicit route preset)
+  useEffect(() => {
+    const hub = cityStations[0];
+    if (routePresetNonce > 0 && (initialOriginName || initialDestName)) {
+      if (initialOriginName) setOriginText(initialOriginName);
+      if (initialDestName) setDestText(initialDestName);
+      const matchedOrig = cityStations.find((s) =>
+        initialOriginName?.toLowerCase().includes(s.name.toLowerCase().split(' ')[0])
+      );
+      const matchedDest = cityStations.find((s) =>
+        initialDestName?.toLowerCase().includes(s.name.toLowerCase().split(' ')[0])
+      );
+      if (matchedOrig) setSelectedOriginStationId(matchedOrig.id);
+      if (matchedDest) setSelectedDestStationId(matchedDest.id);
+      setSelectedRouteId('recommended-hybrid');
+      setActiveFilter('all');
+      return;
+    }
+    setOriginText('Current Location (Home)');
+    setDestText(hub ? `Work (${hub.name})` : `Work (Downtown ${activeCity.name.split(' ')[0]})`);
+    setSelectedOriginStationId('home');
+    setSelectedDestStationId(hub?.id || 'work');
+    setSelectedRouteId('recommended-hybrid');
+    setActiveFilter('all');
+    setNavActive(false);
+  }, [activeCity.id, activeCity.name, cityStations, initialOriginName, initialDestName, routePresetNonce]);
+
+  // Fetch live vehicles & alerts for the active city
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/live-transit?cityId=${encodeURIComponent(activeCity.id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { vehicles?: LiveTransitVehicle[] } | null) => {
+        if (!cancelled && data?.vehicles) {
+          setLiveVehicles(data.vehicles);
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/network-status/alerts')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { alerts?: AlertSummary[] } | null) => {
+        if (!cancelled && data?.alerts) {
+          const matched =
+            data.alerts.find((a) =>
+              a.cityName.toLowerCase().includes(activeCity.name.split(' ')[0].toLowerCase())
+            ) ?? data.alerts[0] ?? null;
+          setCityAlert(matched);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCity.id, activeCity.name]);
+
+  // Derive realistic coordinates for origin, metro boarding, metro alighting, and final destination
+  const routeGeometry = useMemo(() => {
+    const cityLat = activeCity.coordinates[0];
+    const cityLng = activeCity.coordinates[1];
+
+    const stationA: Station | undefined =
+      cityStations.find((s) => s.id === selectedOriginStationId) ?? cityStations[0];
+    const stationB: Station | undefined =
+      cityStations.find((s) => s.id === selectedDestStationId && s.id !== stationA?.id) ??
+      cityStations[1] ??
+      cityStations[0];
+
+    // Use user GPS if within 45 km of active city, else realistic neighborhood offset from first station
+    const useLiveGps =
+      userCoords &&
+      haversineKm(userCoords[0], userCoords[1], cityLat, cityLng) < 45;
+
+    const metroStart: [number, number] = stationA
+      ? [stationA.latitude, stationA.longitude]
+      : [cityLat - 0.022, cityLng - 0.018];
+
+    const metroEnd: [number, number] =
+      stationB && stationB.id !== stationA?.id
+        ? [stationB.latitude, stationB.longitude]
+        : [metroStart[0] + 0.036, metroStart[1] + 0.029];
+
+    const originPt: [number, number] = useLiveGps
+      ? userCoords
+      : [metroStart[0] - 0.0085, metroStart[1] - 0.0072];
+
+    const destPt: [number, number] = [metroEnd[0] + 0.0125, metroEnd[1] + 0.0115];
+
+    const primaryLine = cityLines[0];
+    const metroCoords: [number, number][] =
+      primaryLine && primaryLine.coordinatesPath.length >= 2
+        ? primaryLine.coordinatesPath.slice(0, 4)
+        : interpolatePath(metroStart, metroEnd, 0.004, -0.003);
+
+    const actualMetroStart = metroCoords[0];
+    const actualMetroEnd = metroCoords[metroCoords.length - 1];
+    const actualOrigin: [number, number] = useLiveGps
+      ? userCoords
+      : [actualMetroStart[0] - 0.0068, actualMetroStart[1] - 0.0056];
+    const actualDest: [number, number] = [
+      actualMetroEnd[0] + 0.0105,
+      actualMetroEnd[1] + 0.0088,
+    ];
+
+    const distKm = Math.max(
+      4.5,
+      Number(haversineKm(actualOrigin[0], actualOrigin[1], actualDest[0], actualDest[1]).toFixed(1))
+    );
+
+    return {
+      originPt: actualOrigin,
+      metroStart: actualMetroStart,
+      metroEnd: actualMetroEnd,
+      destPt: actualDest,
+      metroCoords,
+      metroLineName: primaryLine?.name || `${activeCity.name.split(' ')[0]} Metro Line 1`,
+      metroLineCode: primaryLine?.lineCode || 'M1',
+      boardStationName: stationA?.name || primaryLine?.startStation || 'Central Metro Station',
+      alightStationName: stationB?.name || primaryLine?.terminalStation || 'Downtown Interchange',
+      distKm,
+    };
+  }, [activeCity, cityStations, cityLines, selectedOriginStationId, selectedDestStationId, userCoords]);
+
+  // Build rich multi-modal itineraries anchored to live IST clock
+  const routes: RouteOption[] = useMemo(() => {
+    const start = nowTick;
+    const baseMetroFare = primaryTicket?.fareSlabs[1]?.smartCardOrNcmcInr ?? 30;
+    const scooterAddon = 15;
+    const busFare = Math.max(10, Math.round(baseMetroFare * 0.5));
+    const rideshareFare = Math.max(125, Math.round(routeGeometry.distKm * 21));
+
+    const walkMin1 = 4;
+    const metroMin = Math.max(10, Math.min(22, Math.round(routeGeometry.distKm * 1.35)));
+    const scooterMin = 6;
+    const recTotal = walkMin1 + metroMin + scooterMin;
+
+    const t0 = formatIstClock(start);
+    const t1 = formatIstClock(addMinutes(start, walkMin1));
+    const t2 = formatIstClock(addMinutes(start, walkMin1 + metroMin));
+    const t3 = formatIstClock(addMinutes(start, recTotal));
+
+    const recommended: RouteOption = {
+      id: 'recommended-hybrid',
+      title: `${routeGeometry.metroLineCode} • ${routeGeometry.metroLineName}`,
+      subtitle: 'Metro + Shared E-Scooter + Walk',
+      modes: ['all', 'metro', 'scooter'],
+      isRecommended: true,
+      totalMin: recTotal,
+      departureWindow: `${t0} – ${t3}`,
+      fareInr: baseMetroFare + scooterAddon,
+      transfers: 1,
+      ticketLabel: 'Unified NCMC / ONDC Ticket Active',
+      telemetryLine: 'Next train in 3 min · 14 e-scooters available at station exit',
+      co2SavedKg: Number((routeGeometry.distKm * 0.14).toFixed(1)),
+      legs: [
+        {
+          id: 'leg-walk-access',
+          mode: 'walk',
+          label: 'Walk to station',
+          durationMin: walkMin1,
+          startTime: t0,
+          endTime: t1,
+          fromName: originText,
+          toName: `${routeGeometry.boardStationName} (Gate 2)`,
+          instruction: 'Head northeast via pedestrian skywalk to AFC NCMC entry gates.',
+          color: '#F8FAFC',
+          dashArray: '2 7',
+          weight: 3.5,
+          coordinates: [routeGeometry.originPt, routeGeometry.metroStart],
+        },
+        {
+          id: 'leg-metro-main',
+          mode: 'metro',
+          label: routeGeometry.metroLineName,
+          code: routeGeometry.metroLineCode,
+          durationMin: metroMin,
+          startTime: t1,
+          endTime: t2,
+          fromName: routeGeometry.boardStationName,
+          toName: routeGeometry.alightStationName,
+          instruction: `Board ${routeGeometry.metroLineCode} Platform 1 · Next train arrives in 3 min (Moderate crowd).`,
+          color: '#A855F7',
+          weight: 5,
+          coordinates: routeGeometry.metroCoords,
+        },
+        {
+          id: 'leg-scooter-lastmile',
+          mode: 'scooter',
+          label: 'Shared E-Scooter / Yulu',
+          durationMin: scooterMin,
+          startTime: t2,
+          endTime: t3,
+          fromName: `${routeGeometry.alightStationName} Exit B`,
+          toName: destText,
+          instruction: 'Unlock dock #4 at Exit B (14 charged scooters available) · Protected cycle lane.',
+          color: '#14B8A6',
+          dashArray: '8 8',
+          weight: 4,
+          coordinates: interpolatePath(routeGeometry.metroEnd, routeGeometry.destPt, 0.002, -0.002),
+        },
+      ],
+      transferPoints: [
+        {
+          lat: routeGeometry.metroStart[0],
+          lng: routeGeometry.metroStart[1],
+          name: `Board ${routeGeometry.metroLineCode} · ${routeGeometry.boardStationName}`,
+          color: '#A855F7',
+        },
+        {
+          lat: routeGeometry.metroEnd[0],
+          lng: routeGeometry.metroEnd[1],
+          name: `Transfer to Shared Scooter · ${routeGeometry.alightStationName}`,
+          color: '#14B8A6',
+        },
+      ],
+    };
+
+    const busTotal = recTotal + 7;
+    const busOption: RouteOption = {
+      id: 'alt-bus-walk',
+      title: 'Bus & Walk',
+      subtitle: 'AC Electric City Bus + Last-Mile Walk',
+      modes: ['all', 'bus'],
+      totalMin: busTotal,
+      departureWindow: `${formatIstClock(addMinutes(start, 4))} – ${formatIstClock(addMinutes(start, busTotal + 4))}`,
+      fareInr: busFare,
+      transfers: 0,
+      ticketLabel: 'UPI QR / Chalo Pass',
+      telemetryLine: 'Bus arrives in 4 min · Low occupancy',
+      co2SavedKg: Number((routeGeometry.distKm * 0.11).toFixed(1)),
+      legs: [
+        {
+          id: 'bus-walk-1',
+          mode: 'walk',
+          label: 'Walk to bus bay',
+          durationMin: 4,
+          startTime: t0,
+          endTime: formatIstClock(addMinutes(start, 4)),
+          fromName: originText,
+          toName: 'Main Avenue Electric Bus Stop',
+          instruction: 'Walk 320m to the dedicated curb bus shelter.',
+          color: '#F8FAFC',
+          dashArray: '2 7',
+          weight: 3.5,
+          coordinates: [routeGeometry.originPt, routeGeometry.metroStart],
+        },
+        {
+          id: 'bus-main',
+          mode: 'bus',
+          label: 'AC Electric Express Bus',
+          code: 'E-24',
+          durationMin: busTotal - 8,
+          startTime: formatIstClock(addMinutes(start, 4)),
+          endTime: formatIstClock(addMinutes(start, busTotal - 4)),
+          fromName: 'Main Avenue Bus Stop',
+          toName: `${routeGeometry.alightStationName} Bus Bay`,
+          instruction: 'Stay on Express Route E-24 for 6 stops (tap NCMC or scan onboard UPI QR).',
+          color: '#F59E0B',
+          weight: 4.5,
+          coordinates: interpolatePath(routeGeometry.metroStart, routeGeometry.metroEnd, -0.0055, 0.0045),
+        },
+        {
+          id: 'bus-walk-2',
+          mode: 'walk',
+          label: 'Walk to destination',
+          durationMin: 4,
+          startTime: formatIstClock(addMinutes(start, busTotal - 4)),
+          endTime: formatIstClock(addMinutes(start, busTotal)),
+          fromName: `${routeGeometry.alightStationName} Bus Bay`,
+          toName: destText,
+          instruction: 'Cross at signalized plaza into destination entrance.',
+          color: '#F8FAFC',
+          dashArray: '2 7',
+          weight: 3.5,
+          coordinates: [routeGeometry.metroEnd, routeGeometry.destPt],
+        },
+      ],
+      transferPoints: [
+        {
+          lat: routeGeometry.metroStart[0],
+          lng: routeGeometry.metroStart[1],
+          name: 'Board Bus E-24',
+          color: '#F59E0B',
+        },
+      ],
+    };
+
+    const bikeTotal = recTotal + 4;
+    const bikeOption: RouteOption = {
+      id: 'alt-bike-direct',
+      title: 'Bike Share (Direct)',
+      subtitle: 'Zero-Transfer E-Bike / Cycle Lane',
+      modes: ['all', 'scooter'],
+      totalMin: bikeTotal,
+      departureWindow: `${t0} – ${formatIstClock(addMinutes(start, bikeTotal))}`,
+      fareInr: 25,
+      transfers: 0,
+      ticketLabel: 'Pay-per-minute QR Unlock',
+      telemetryLine: '9 e-bikes docked 120m away · Zero emissions',
+      co2SavedKg: Number((routeGeometry.distKm * 0.16).toFixed(1)),
+      legs: [
+        {
+          id: 'bike-direct-leg',
+          mode: 'scooter',
+          label: 'Direct E-Bike Corridor',
+          durationMin: bikeTotal,
+          startTime: t0,
+          endTime: formatIstClock(addMinutes(start, bikeTotal)),
+          fromName: originText,
+          toName: destText,
+          instruction: 'Follow greenway cycle path directly to destination drop-off dock.',
+          color: '#14B8A6',
+          dashArray: '8 8',
+          weight: 4.5,
+          coordinates: interpolatePath(routeGeometry.originPt, routeGeometry.destPt, 0.006, -0.004),
+        },
+      ],
+      transferPoints: [],
+    };
+
+    const rideTotal = recTotal + 3;
+    const rideshareOption: RouteOption = {
+      id: 'alt-rideshare',
+      title: 'Rideshare (Auto / Cab)',
+      subtitle: 'Door-to-Door Uber / Ola / Namma Yatri',
+      modes: ['all', 'rideshare'],
+      totalMin: rideTotal,
+      departureWindow: `${formatIstClock(addMinutes(start, 3))} – ${formatIstClock(addMinutes(start, rideTotal + 3))}`,
+      fareInr: rideshareFare,
+      transfers: 0,
+      ticketLabel: 'ONDC Zero-Commission Auto / Cab',
+      telemetryLine: '3 min pickup · Moderate arterial traffic',
+      co2SavedKg: 0,
+      legs: [
+        {
+          id: 'ride-direct-leg',
+          mode: 'rideshare',
+          label: 'Rideshare Auto / Cab',
+          durationMin: rideTotal,
+          startTime: formatIstClock(addMinutes(start, 3)),
+          endTime: formatIstClock(addMinutes(start, rideTotal + 3)),
+          fromName: originText,
+          toName: destText,
+          instruction: 'Direct pickup at front gate via arterial expressway.',
+          color: '#818CF8',
+          weight: 4.5,
+          coordinates: interpolatePath(routeGeometry.originPt, routeGeometry.destPt, -0.0045, -0.005),
+        },
+      ],
+      transferPoints: [],
+    };
+
+    const railTotal = recTotal + 2;
+    const railOption: RouteOption = {
+      id: 'alt-rail-metro',
+      title: 'Commuter Rail & Metro',
+      subtitle: 'Suburban EMU / RRTS + Metro Interchange',
+      modes: ['all', 'train', 'metro'],
+      totalMin: railTotal,
+      departureWindow: `${formatIstClock(addMinutes(start, 5))} – ${formatIstClock(addMinutes(start, railTotal + 5))}`,
+      fareInr: Math.max(25, baseMetroFare),
+      transfers: 1,
+      ticketLabel: 'UTS Mobile + NCMC Interchange',
+      telemetryLine: 'Fast EMU / RRTS in 5 min · Platform 2',
+      co2SavedKg: Number((routeGeometry.distKm * 0.15).toFixed(1)),
+      legs: [
+        {
+          id: 'rail-leg-1',
+          mode: 'train',
+          label: 'Suburban Rail / RRTS Trunk',
+          code: 'EMU',
+          durationMin: Math.round(railTotal * 0.55),
+          startTime: formatIstClock(addMinutes(start, 5)),
+          endTime: formatIstClock(addMinutes(start, 5 + Math.round(railTotal * 0.55))),
+          fromName: `${routeGeometry.boardStationName} Rail Junction`,
+          toName: routeGeometry.alightStationName,
+          instruction: 'Board fast suburban / regional service from Platform 2.',
+          color: '#38BDF8',
+          weight: 5,
+          coordinates: interpolatePath(routeGeometry.originPt, routeGeometry.metroEnd, 0.004, 0.005),
+        },
+        {
+          id: 'rail-leg-2',
+          mode: 'walk',
+          label: 'Interchange Skywalk',
+          durationMin: 6,
+          startTime: formatIstClock(addMinutes(start, 5 + Math.round(railTotal * 0.55))),
+          endTime: formatIstClock(addMinutes(start, railTotal + 5)),
+          fromName: routeGeometry.alightStationName,
+          toName: destText,
+          instruction: 'Take covered concourse bridge directly to destination block.',
+          color: '#F8FAFC',
+          dashArray: '2 7',
+          weight: 3.5,
+          coordinates: [routeGeometry.metroEnd, routeGeometry.destPt],
+        },
+      ],
+      transferPoints: [
+        {
+          lat: routeGeometry.metroEnd[0],
+          lng: routeGeometry.metroEnd[1],
+          name: `Rail Interchange · ${routeGeometry.alightStationName}`,
+          color: '#38BDF8',
+        },
+      ],
+    };
+
+    const ferryTotal = recTotal + 9;
+    const ferryOption: RouteOption = {
+      id: 'alt-water-ferry',
+      title: 'Water Metro / Ferry + Walk',
+      subtitle: 'Electric Harbour / River Jetty Corridor',
+      modes: ['all', 'ferry'],
+      totalMin: ferryTotal,
+      departureWindow: `${formatIstClock(addMinutes(start, 8))} – ${formatIstClock(addMinutes(start, ferryTotal + 8))}`,
+      fareInr: 40,
+      transfers: 1,
+      ticketLabel: 'Kochi1 / Harbour Ferry QR',
+      telemetryLine: 'Electric vessel departs in 8 min · AC cabin',
+      co2SavedKg: Number((routeGeometry.distKm * 0.14).toFixed(1)),
+      legs: [
+        {
+          id: 'ferry-leg-1',
+          mode: 'ferry',
+          label: 'Electric Water Metro / Ferry',
+          code: 'W1',
+          durationMin: ferryTotal - 6,
+          startTime: formatIstClock(addMinutes(start, 8)),
+          endTime: formatIstClock(addMinutes(start, ferryTotal + 2)),
+          fromName: 'Waterfront Terminal Jetty',
+          toName: 'Downtown Ferry Pier',
+          instruction: 'Board zero-emission electric ferry at Berth 2.',
+          color: '#06B6D4',
+          dashArray: '10 6',
+          weight: 4.5,
+          coordinates: interpolatePath(routeGeometry.originPt, routeGeometry.metroEnd, -0.008, 0.007),
+        },
+        {
+          id: 'ferry-leg-2',
+          mode: 'walk',
+          label: 'Promenade Walk',
+          durationMin: 6,
+          startTime: formatIstClock(addMinutes(start, ferryTotal + 2)),
+          endTime: formatIstClock(addMinutes(start, ferryTotal + 8)),
+          fromName: 'Downtown Ferry Pier',
+          toName: destText,
+          instruction: 'Walk along the waterfront promenade to destination.',
+          color: '#F8FAFC',
+          dashArray: '2 7',
+          weight: 3.5,
+          coordinates: [routeGeometry.metroEnd, routeGeometry.destPt],
+        },
+      ],
+      transferPoints: [
+        {
+          lat: routeGeometry.metroEnd[0],
+          lng: routeGeometry.metroEnd[1],
+          name: 'Downtown Ferry Pier',
+          color: '#06B6D4',
+        },
+      ],
+    };
+
+    const showFerry = activeCity.id === 'kochi' || activeCity.id === 'mumbai' || activeCity.id === 'kolkata';
+    return showFerry
+      ? [recommended, busOption, bikeOption, rideshareOption, railOption, ferryOption]
+      : [recommended, busOption, bikeOption, rideshareOption, railOption, ferryOption];
+  }, [nowTick, primaryTicket, routeGeometry, originText, destText, activeCity.id]);
+
+  const visibleRoutes = useMemo(() => {
+    if (activeFilter === 'all') {
+      // Keep the core 5 cards crisp unless Ferry is explicitly filtered or water-transit city
+      const hasWater = activeCity.id === 'kochi' || activeCity.id === 'mumbai' || activeCity.id === 'kolkata';
+      return hasWater ? routes : routes.filter((r) => r.id !== 'alt-water-ferry');
+    }
+    return routes.filter((r) => r.modes.includes(activeFilter));
+  }, [routes, activeFilter, activeCity.id]);
+
+  const activeRoute = useMemo(() => {
+    return (
+      visibleRoutes.find((r) => r.id === selectedRouteId) ??
+      visibleRoutes[0] ??
+      routes[0]
+    );
+  }, [visibleRoutes, selectedRouteId, routes]);
+
+  const driveCompareMin = Math.max(activeRoute.totalMin + 4, Math.round(routeGeometry.distKm * 3.1));
+
+  // Build Dark Map Polylines & Markers
+  const mapPolylines: OpenMapPolyline[] = useMemo(() => {
+    const bgLines: OpenMapPolyline[] = cityLines.slice(0, 4).map((l) => ({
+      id: `bg-${l.id}`,
+      coordinates: l.coordinatesPath,
+      color: l.colorHex,
+      weight: 2.5,
+      opacity: 0.24,
+      label: l.name,
+      sublabel: `${l.startStation} → ${l.terminalStation}`,
+    }));
+
+    const activeLegs: OpenMapPolyline[] = activeRoute.legs.map((leg) => ({
+      id: `active-${leg.id}`,
+      coordinates: leg.coordinates,
+      color: leg.color,
+      weight: leg.weight ?? 4.5,
+      dashArray: leg.dashArray,
+      opacity: 0.98,
+      label: leg.code ? `${leg.code} • ${leg.label}` : leg.label,
+      sublabel: `${leg.durationMin} min · ${leg.startTime} – ${leg.endTime}`,
+    }));
+
+    return [...bgLines, ...activeLegs];
+  }, [cityLines, activeRoute]);
+
+  const mapMarkers: OpenMapMarker[] = useMemo(() => {
+    const markers: OpenMapMarker[] = [
+      {
+        id: 'route-origin',
+        lat: routeGeometry.originPt[0],
+        lng: routeGeometry.originPt[1],
+        title: originText,
+        subtitle: `Origin · Depart ${activeRoute.legs[0]?.startTime || ''}`,
+        color: '#38BDF8',
+        kind: 'origin',
+      },
+      {
+        id: 'route-dest',
+        lat: routeGeometry.destPt[0],
+        lng: routeGeometry.destPt[1],
+        title: destText,
+        subtitle: `Destination · Arrive ${activeRoute.legs[activeRoute.legs.length - 1]?.endTime || ''}`,
+        color: '#A855F7',
+        kind: 'destination',
+      },
+    ];
+
+    for (const tp of activeRoute.transferPoints) {
+      markers.push({
+        id: `tp-${tp.name}`,
+        lat: tp.lat,
+        lng: tp.lng,
+        title: tp.name,
+        subtitle: 'Transfer Node · Step-free concourse',
+        color: tp.color,
+        kind: 'transfer',
+      });
+    }
+
+    // Live backend Metro & Bus telemetry markers
+    for (const v of liveVehicles) {
+      if (v.mode === 'metro' && !trackerLayers.metro) continue;
+      if (v.mode === 'bus' && !trackerLayers.bus) continue;
+      markers.push({
+        id: `live-${v.id}`,
+        lat: v.lat,
+        lng: v.lng,
+        title: `${v.routeLabel} (${v.headsign})`,
+        subtitle: `${v.statusText} · Crowd: ${v.occupancy} · ${v.speedKmh} km/h`,
+        color: v.mode === 'metro' ? '#A855F7' : '#F59E0B',
+        kind: v.mode === 'metro' ? 'live-metro' : 'live-bus',
+        badgeText: v.mode === 'metro' ? 'M' : 'B',
+      });
+    }
+
+    // Station-exit Micromobility / Scooter docks when Micromobility layer is enabled
+    if (trackerLayers.micromobility) {
+      markers.push(
+        {
+          id: 'micro-exit-1',
+          lat: routeGeometry.metroEnd[0] + 0.0018,
+          lng: routeGeometry.metroEnd[1] - 0.0014,
+          title: `${routeGeometry.alightStationName} Exit B Scooter Hub`,
+          subtitle: '14 charged e-scooters available · ₹15 unlock + ride',
+          color: '#14B8A6',
+          kind: 'live-scooter',
+          badgeText: 'S',
+        },
+        {
+          id: 'micro-exit-2',
+          lat: routeGeometry.metroStart[0] - 0.0016,
+          lng: routeGeometry.metroStart[1] + 0.0021,
+          title: `${routeGeometry.boardStationName} Bike Dock`,
+          subtitle: '9 e-bikes docked · QR instant unlock',
+          color: '#14B8A6',
+          kind: 'live-scooter',
+          badgeText: 'S',
+        }
+      );
+    }
+
+    return markers;
+  }, [routeGeometry, originText, destText, activeRoute, liveVehicles, trackerLayers]);
+
+  const fitBoundsPoints = useMemo<[number, number][]>(() => {
+    const pts: [number, number][] = [routeGeometry.originPt, routeGeometry.destPt];
+    for (const leg of activeRoute.legs) {
+      for (const c of leg.coordinates) pts.push(c);
+    }
+    return pts;
+  }, [routeGeometry, activeRoute]);
+
+  const handleSwapEndpoints = () => {
+    setOriginText(destText);
+    setDestText(originText);
+    setSelectedOriginStationId(selectedDestStationId);
+    setSelectedDestStationId(selectedOriginStationId);
+  };
+
+  const handleStartNavigation = () => {
+    setNavActive(true);
+    setSentToast(true);
+    const summary = `TransitGo Route (${activeCity.name}): ${originText} → ${destText} | ${activeRoute.title} | ${activeRoute.totalMin} min (${activeRoute.departureWindow}) | ₹${activeRoute.fareInr}`;
+    navigator.clipboard?.writeText(summary).catch(() => {});
+    window.setTimeout(() => setSentToast(false), 3200);
+  };
+
+  const osrmDirectionsUrl = `https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${routeGeometry.originPt[0].toFixed(5)}%2C${routeGeometry.originPt[1].toFixed(5)}%3B${routeGeometry.destPt[0].toFixed(5)}%2C${routeGeometry.destPt[1].toFixed(5)}`;
+
+  const recommendedCard = visibleRoutes.find((r) => r.isRecommended) ?? visibleRoutes[0];
+  const alternativeCards = visibleRoutes.filter((r) => r.id !== recommendedCard?.id);
+
+  return (
+    <div className="flex flex-col lg:flex-row w-full lg:h-screen lg:overflow-hidden bg-[#0B1120] text-slate-100">
+      {/* CENTER-LEFT: High-Density Trip Planning Panel */}
+      <section
+        aria-label="Trip planning panel"
+        className="w-full lg:w-[420px] xl:w-[448px] shrink-0 bg-[#111827] border-b lg:border-b-0 lg:border-r border-slate-800 lg:h-screen lg:overflow-y-auto dark-scroll p-4 sm:p-5 space-y-4"
+      >
+        {/* Origin & Destination Block ("Where to?") */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h1 className="text-lg font-bold tracking-tight text-white">Where to?</h1>
+              <p className="text-xs text-slate-400">
+                {activeCity.name} · Live IST Multi-Modal Planner
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onRequestLocate}
+              className="min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1E293B] hover:bg-slate-700 border border-slate-700 text-xs font-medium text-sky-300 transition-colors whitespace-nowrap"
+            >
+              <LocateFixed className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>GPS</span>
+            </button>
+          </div>
+
+          <div className="relative bg-[#1E293B] border border-slate-700/80 rounded-xl p-2.5 space-y-2">
+            {/* Origin Input */}
+            <div className="relative flex items-center gap-2.5 pr-10">
+              <span className="w-2.5 h-2.5 rounded-full bg-sky-400 ring-4 ring-sky-400/20 shrink-0 ml-1" />
+              <input
+                type="text"
+                value={originText}
+                onFocus={() => {
+                  setShowOriginMenu(true);
+                  setShowDestMenu(false);
+                }}
+                onChange={(e) => setOriginText(e.target.value)}
+                aria-label="Origin location"
+                className="w-full min-h-[38px] bg-[#0F172A]/80 border border-slate-700/70 focus:border-sky-500 rounded-lg px-3 text-xs font-medium text-white placeholder:text-slate-500 focus:outline-none"
+              />
+              {showOriginMenu && cityStations.length > 0 && (
+                <div className="absolute left-5 right-10 top-full mt-1 z-30 bg-[#0F172A] border border-slate-700 rounded-lg shadow-xl overflow-hidden divide-y divide-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOriginText('Current Location (Home)');
+                      setSelectedOriginStationId('home');
+                      setShowOriginMenu(false);
+                    }}
+                    className="w-full px-3 py-2 text-left text-xs text-sky-300 hover:bg-slate-800"
+                  >
+                    Current Location (Home)
+                  </button>
+                  {cityStations.slice(0, 5).map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => {
+                        setOriginText(st.name);
+                        setSelectedOriginStationId(st.id);
+                        setShowOriginMenu(false);
+                      }}
+                      className="w-full px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-800 truncate"
+                    >
+                      {st.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Destination Input */}
+            <div className="relative flex items-center gap-2.5 pr-10">
+              <span className="w-2.5 h-2.5 rounded-full bg-purple-400 ring-4 ring-purple-400/20 shrink-0 ml-1" />
+              <input
+                type="text"
+                value={destText}
+                onFocus={() => {
+                  setShowDestMenu(true);
+                  setShowOriginMenu(false);
+                }}
+                onChange={(e) => setDestText(e.target.value)}
+                aria-label="Destination location"
+                className="w-full min-h-[38px] bg-[#0F172A]/80 border border-slate-700/70 focus:border-purple-400 rounded-lg px-3 text-xs font-medium text-white placeholder:text-slate-500 focus:outline-none"
+              />
+              {showDestMenu && cityStations.length > 0 && (
+                <div className="absolute left-5 right-10 top-full mt-1 z-30 bg-[#0F172A] border border-slate-700 rounded-lg shadow-xl overflow-hidden divide-y divide-slate-800">
+                  {cityStations.slice(0, 6).map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => {
+                        setDestText(`Work (${st.name})`);
+                        setSelectedDestStationId(st.id);
+                        setShowDestMenu(false);
+                      }}
+                      className="w-full px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-800 truncate"
+                    >
+                      {st.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Swap Button */}
+            <button
+              type="button"
+              onClick={handleSwapEndpoints}
+              aria-label="Swap origin and destination"
+              title="Swap origin and destination"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#0F172A] hover:bg-sky-500/20 border border-slate-600 hover:border-sky-400 text-slate-300 hover:text-sky-300 flex items-center justify-center transition-colors"
+            >
+              <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Comparative Drive vs Transit Summary */}
+          <div className="flex items-center justify-between text-xs text-slate-400 px-0.5 tabular-nums">
+            <span>
+              <span className="text-slate-300 font-medium">{driveCompareMin} min drive</span>
+              <span className="mx-1.5 text-slate-600">/</span>
+              <span className="text-teal-300 font-semibold">{activeRoute.totalMin} min transit</span>
+            </span>
+            <span className="font-mono text-[11px] text-slate-400">
+              {routeGeometry.distKm} km · Save {activeRoute.co2SavedKg} kg CO₂
+            </span>
+          </div>
+        </div>
+
+        {/* Multi-Modal Filter Bar */}
+        <div
+          role="tablist"
+          aria-label="Filter by transport mode"
+          className="flex items-center gap-1.5 overflow-x-auto dark-scroll pb-1"
+        >
+          {MODAL_FILTERS.map((f) => {
+            const Icon = f.icon;
+            const selected = activeFilter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setActiveFilter(f.id)}
+                className={`min-h-[38px] px-2.5 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                  selected
+                    ? 'bg-sky-500/20 border-sky-400/70 text-sky-200'
+                    : 'bg-[#1E293B]/70 border-slate-700/70 text-slate-400 hover:text-slate-100 hover:bg-[#1E293B]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{f.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Recommended Route Card */}
+        {recommendedCard && (
+          <div
+            onClick={() => setSelectedRouteId(recommendedCard.id)}
+            className={`rounded-xl p-4 space-y-3.5 border transition-colors cursor-pointer ${
+              activeRoute.id === recommendedCard.id
+                ? 'bg-[#1E293B] border-sky-500/60 shadow-lg shadow-sky-950/30'
+                : 'bg-[#172133] border-slate-700/80 hover:border-slate-600'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
+                  Recommended · Fastest Multi-Modal
+                </div>
+                <div className="mt-1 flex items-baseline gap-2 tabular-nums">
+                  <span className="text-2xl font-bold text-white">
+                    {recommendedCard.totalMin} min
+                  </span>
+                  <span className="text-xs font-mono text-slate-300">
+                    • {recommendedCard.departureWindow}
+                  </span>
+                </div>
+              </div>
+              <div className="text-right tabular-nums">
+                <div className="text-lg font-mono font-bold text-white">
+                  ₹{recommendedCard.fareInr}
+                </div>
+                <div className="text-[11px] text-teal-300">
+                  {recommendedCard.transfers === 0
+                    ? 'Direct'
+                    : `${recommendedCard.transfers} Transfer`}
+                </div>
+              </div>
+            </div>
+
+            {/* Multi-Leg Visual Breakdown */}
+            <div className="flex flex-wrap items-center gap-y-1.5 gap-x-1.5 text-xs text-slate-200 pt-1">
+              {recommendedCard.legs.map((leg, idx) => (
+                <React.Fragment key={leg.id}>
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    {leg.mode === 'metro' && (
+                      <TrainFront className="w-3.5 h-3.5 text-purple-400 shrink-0" aria-hidden="true" />
+                    )}
+                    {leg.mode === 'scooter' && (
+                      <Bike className="w-3.5 h-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                    )}
+                    {leg.mode === 'walk' && (
+                      <Footprints className="w-3.5 h-3.5 text-slate-300 shrink-0" aria-hidden="true" />
+                    )}
+                    {leg.mode === 'bus' && (
+                      <Bus className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                    )}
+                    {leg.mode === 'train' && (
+                      <Train className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                    )}
+                    {leg.mode === 'rideshare' && (
+                      <Car className="w-3.5 h-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
+                    )}
+                    {leg.mode === 'ferry' && (
+                      <Ship className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>
+                      {leg.code ? `${leg.code} ` : ''}
+                      {leg.mode === 'metro'
+                        ? 'Metro'
+                        : leg.mode === 'scooter'
+                        ? 'Shared Scooter'
+                        : leg.mode === 'walk'
+                        ? 'Walk'
+                        : leg.label}{' '}
+                      <span className="text-slate-400 font-mono tabular-nums">({leg.durationMin}m)</span>
+                    </span>
+                  </span>
+                  {idx < recommendedCard.legs.length - 1 && (
+                    <span className="text-slate-500 mx-0.5" aria-hidden="true">
+                      →
+                    </span>
+                  )}
+                </React.Fragment>
+              ))}
+            </div>
+
+            {/* Fare & Live Availability Telemetry */}
+            <div className="pt-2.5 border-t border-slate-700/70 space-y-1 text-xs">
+              <div className="text-slate-300 font-medium tabular-nums">
+                ₹{recommendedCard.fareInr} total · {recommendedCard.transfers} Transfer ·{' '}
+                <span className="text-teal-300">{recommendedCard.ticketLabel}</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-400">
+                <Zap className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                <span>{recommendedCard.telemetryLine}</span>
+              </div>
+            </div>
+
+            {/* Primary & Secondary Actions */}
+            <div className="pt-1 flex flex-col sm:flex-row items-stretch gap-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleStartNavigation();
+                }}
+                className="flex-1 min-h-[42px] px-3.5 py-2 rounded-lg bg-[#0EA5E9] hover:bg-[#0284C7] text-slate-950 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                {sentToast ? (
+                  <>
+                    <Check className="w-4 h-4" aria-hidden="true" />
+                    <span>Route Copied · Guidance Live</span>
+                  </>
+                ) : (
+                  <>
+                    <Navigation className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Start Navigation / Send to Phone</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenBooking(activeCity.id, primaryMetroSystem?.id);
+                }}
+                className="min-h-[42px] px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <Ticket className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+                <span>Buy / View Pass</span>
+              </button>
+            </div>
+
+            {navActive && (
+              <div className="p-2.5 rounded-lg bg-sky-500/10 border border-sky-500/35 flex items-center justify-between gap-2 text-[11px] text-sky-200">
+                <span className="inline-flex items-center gap-1.5">
+                  <Smartphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Live step-by-step guidance active on map.</span>
+                </span>
+                <a
+                  href={osrmDirectionsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-sky-300 hover:underline whitespace-nowrap"
+                >
+                  Open OSRM ↗
+                </a>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Alternative Routes & Services List */}
+        <div className="space-y-2.5 pt-1">
+          <div className="flex items-center justify-between text-xs">
+            <h2 className="font-semibold text-slate-300">Alternative Routes & Services</h2>
+            <span className="text-[11px] font-mono text-slate-500 tabular-nums">
+              {alternativeCards.length} options
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {alternativeCards.map((route) => {
+              const isSelected = activeRoute.id === route.id;
+              return (
+                <button
+                  key={route.id}
+                  type="button"
+                  onClick={() => setSelectedRouteId(route.id)}
+                  className={`w-full text-left p-3.5 rounded-xl border transition-colors space-y-1.5 ${
+                    isSelected
+                      ? 'bg-[#1E293B] border-sky-400/70'
+                      : 'bg-[#162032] hover:bg-[#1E293B] border-slate-800 hover:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-white truncate">
+                        {route.title}
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate">
+                        {route.subtitle}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0 tabular-nums">
+                      <div className="text-sm font-mono font-bold text-white">
+                        {route.totalMin} min
+                      </div>
+                      <div className="text-xs font-mono text-sky-300">
+                        ₹{route.fareInr}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-400 pt-1 border-t border-slate-800/80">
+                    <span className="truncate">{route.telemetryLine}</span>
+                    <span className="shrink-0 text-slate-500">{route.departureWindow}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* RIGHT: Full-Height Dark Vector Map Canvas + Floating Overlays */}
+      <section
+        aria-label="Interactive dark transit map"
+        className="flex-1 relative min-h-[520px] lg:min-h-0 lg:h-screen bg-[#0F172A]"
+      >
+        <OpenSourceMap
+          center={activeCity.coordinates}
+          zoom={12}
+          polylines={mapPolylines}
+          markers={mapMarkers}
+          fitBoundsPoints={fitBoundsPoints}
+          heightClass="h-[520px] lg:h-full"
+          defaultTileStyle="carto-dark"
+          darkMode={true}
+          showTileSwitcher={false}
+          externalRailOverlay={trackerLayers.traffic}
+        />
+
+        {/* TOP-RIGHT OVERLAYS: System Status Alert + Collapsible Live Vehicle Tracker */}
+        <div className="absolute top-3.5 right-3.5 z-[35] flex flex-col items-end gap-2.5 max-w-[calc(100%-56px)] sm:max-w-[310px]">
+          {/* System Status Strip */}
+          <button
+            type="button"
+            onClick={onOpenDisruptions}
+            className="w-full px-3.5 py-2 rounded-xl bg-[#0F172A]/90 hover:bg-[#1E293B]/95 backdrop-blur-md border border-slate-700/80 shadow-xl flex items-center gap-2.5 text-left transition-colors"
+          >
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-semibold text-white truncate">
+                System Status · Normal / 1 minor advisory
+              </div>
+              <div className="text-[10px] text-slate-400 truncate">
+                {cityAlert
+                  ? `${cityAlert.corridor}: ${cityAlert.headline}`
+                  : 'All trunk metro corridors operating on schedule'}
+              </div>
+            </div>
+          </button>
+
+          {/* Collapsible Multi-Modal Live Vehicle Tracker Panel */}
+          <div className="w-full bg-[#0F172A]/90 backdrop-blur-md border border-slate-700/80 rounded-xl shadow-xl overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setTrackerExpanded((v) => !v)}
+              className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-slate-100 hover:bg-slate-800/50 transition-colors"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Layers className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+                <span>Live Vehicle Tracker</span>
+              </span>
+              {trackerExpanded ? (
+                <ChevronUp className="w-4 h-4 text-slate-400" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-slate-400" aria-hidden="true" />
+              )}
+            </button>
+
+            {trackerExpanded && (
+              <div className="px-3.5 pb-3 pt-1 border-t border-slate-800/80 grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    { key: 'metro', label: 'Metro', dot: 'bg-purple-400' },
+                    { key: 'bus', label: 'Bus', dot: 'bg-amber-400' },
+                    { key: 'micromobility', label: 'Micromobility', dot: 'bg-teal-400' },
+                    { key: 'traffic', label: 'Rail / Traffic', dot: 'bg-sky-400' },
+                  ] as const
+                ).map((layer) => {
+                  const active = trackerLayers[layer.key];
+                  return (
+                    <button
+                      key={layer.key}
+                      type="button"
+                      onClick={() =>
+                        setTrackerLayers((prev) => ({
+                          ...prev,
+                          [layer.key]: !prev[layer.key],
+                        }))
+                      }
+                      className={`min-h-[34px] px-2.5 py-1.5 rounded-lg border text-[11px] font-medium flex items-center justify-between gap-1.5 transition-colors whitespace-nowrap ${
+                        active
+                          ? 'bg-slate-800/90 border-slate-600 text-white'
+                          : 'bg-[#0B1120]/60 border-slate-800 text-slate-500 hover:text-slate-300'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5 truncate">
+                        <span className={`w-2 h-2 rounded-full ${layer.dot} shrink-0`} />
+                        <span className="truncate">{layer.label}</span>
+                      </span>
+                      <span className="font-mono text-[10px]">
+                        {active ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* BOTTOM-RIGHT OVERLAY: Step-by-Step Vertical Route Itinerary Card */}
+        <div className="absolute bottom-3.5 right-3.5 z-[35] w-[calc(100%-28px)] sm:w-[348px] bg-[#0F172A]/92 backdrop-blur-md border border-slate-700/80 rounded-xl shadow-2xl overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setItineraryExpanded((v) => !v)}
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 border-b border-slate-800/80 hover:bg-slate-800/40 transition-colors"
+          >
+            <div className="text-left min-w-0">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
+                Route Itinerary · {activeRoute.totalMin} min
+              </div>
+              <div className="text-xs font-semibold text-white truncate mt-0.5 tabular-nums">
+                {activeRoute.departureWindow} · ₹{activeRoute.fareInr}
+              </div>
+            </div>
+            {itineraryExpanded ? (
+              <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+            ) : (
+              <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+            )}
+          </button>
+
+          {itineraryExpanded && (
+            <div className="p-4 space-y-3 max-h-[260px] overflow-y-auto dark-scroll">
+              {activeRoute.legs.map((leg) => (
+                <div key={leg.id} className="flex items-start gap-3">
+                  {/* Timestamp Column */}
+                  <div className="w-[62px] shrink-0 text-[11px] font-mono text-slate-400 tabular-nums pt-0.5">
+                    {leg.startTime}
+                  </div>
+
+                  {/* Color-coded Vertical Timeline Spine */}
+                  <div className="flex flex-col items-center self-stretch pt-1">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: leg.color }}
+                    />
+                    <span
+                      className="w-0.5 flex-1 my-1 rounded-full opacity-75"
+                      style={{
+                        backgroundColor: leg.color,
+                      }}
+                    />
+                  </div>
+
+                  {/* Step Details */}
+                  <div className="min-w-0 flex-1 pb-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-white truncate">
+                        {leg.code ? `${leg.code} • ` : ''}
+                        {leg.label}
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-400 tabular-nums shrink-0">
+                        {leg.durationMin}m
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-300 mt-0.5 truncate">
+                      {leg.fromName} → {leg.toName}
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                      {leg.instruction}
+                    </p>
+                  </div>
+                </div>
+              ))}
+
+              {/* Final Arrival Row */}
+              <div className="flex items-center gap-3 pt-1 border-t border-slate-800/80">
+                <div className="w-[62px] shrink-0 text-[11px] font-mono font-semibold text-teal-300 tabular-nums">
+                  {activeRoute.legs[activeRoute.legs.length - 1]?.endTime}
+                </div>
+                <Clock className="w-3.5 h-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                <div className="text-xs font-semibold text-white truncate">
+                  Arrive at {destText}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+};

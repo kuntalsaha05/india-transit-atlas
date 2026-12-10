@@ -11,6 +11,7 @@ import {
   Ticket,
   X,
 } from 'lucide-react';
+import { SupportedLang, useLanguage } from '../context/LanguageContext';
 import { AtlasPage } from '../types/transit';
 
 interface TopNavProps {
@@ -20,21 +21,22 @@ interface TopNavProps {
   onOpenBooking: () => void;
 }
 
-const DESKTOP_NAV_ITEMS: { id: AtlasPage; label: string }[] = [
-  { id: 'planner', label: 'Trip Planner' },
-  { id: 'map', label: 'Live Map' },
-  { id: 'systems', label: 'Systems' },
-  { id: 'cities', label: 'Cities' },
-  { id: 'analytics', label: 'Insights' },
-];
-
 export const TopNav: React.FC<TopNavProps> = ({
   activePage,
   onNavigate,
   onOpenSearch,
   onOpenBooking,
 }) => {
+  const { lang, setLang, t, languages } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const desktopNavItems: { id: AtlasPage; label: string }[] = [
+    { id: 'planner', label: t('navPlanner') },
+    { id: 'map', label: t('navMap') },
+    { id: 'systems', label: t('navSystems') },
+    { id: 'cities', label: t('navCities') },
+    { id: 'analytics', label: t('navInsights') },
+  ];
 
   const handleNav = (page: AtlasPage) => {
     onNavigate(page);
@@ -57,7 +59,7 @@ export const TopNav: React.FC<TopNavProps> = ({
 
           {/* Zone 2: 5 concise single-line nav links */}
           <nav className="hidden md:flex items-center gap-7" aria-label="Primary Navigation">
-            {DESKTOP_NAV_ITEMS.map((item) => {
+            {desktopNavItems.map((item) => {
               const isActive =
                 activePage === item.id ||
                 (item.id === 'analytics' && activePage === 'research');
@@ -92,7 +94,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 text-xs font-semibold text-white bg-[#141821] hover:bg-[#1D4ED8] transition-colors rounded-md whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
             >
               <Search className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Search Atlas</span>
+              <span>{t('searchAtlas')}</span>
             </button>
 
             <button
@@ -133,6 +135,23 @@ export const TopNav: React.FC<TopNavProps> = ({
                 </button>
               );
             })}
+            <div className="pt-2 mt-2 border-t border-[#E2E0DA] flex items-center justify-between gap-3 px-3 py-2">
+              <label htmlFor="mobile-lang-select" className="text-xs font-medium text-[#525866]">
+                Language / भाषा
+              </label>
+              <select
+                id="mobile-lang-select"
+                value={lang}
+                onChange={(e) => setLang(e.target.value as SupportedLang)}
+                className="min-h-[38px] bg-white border border-[#E2E0DA] rounded-md px-2.5 text-xs font-medium text-[#141821]"
+              >
+                {languages.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.nativeLabel} ({item.englishName})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         )}
       </header>

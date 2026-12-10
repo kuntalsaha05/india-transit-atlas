@@ -13,7 +13,9 @@ import {
 import { useTransitData } from '../context/TransitDataContext';
 import { LiveTransitVehicle, ModeId, Station, TransitLine } from '../types/transit';
 import { findNearestCity, findNearestStations } from '../utils/geoLocation';
+import { ActiveMultiModalRoute, MultiModalRouteCard } from './MultiModalRouteCard';
 import { OpenMapMarker, OpenMapPolyline, OpenSourceMap } from './OpenSourceMap';
+import { StationAuditWidget } from './StationAuditWidget';
 import { StatusLabel } from './StatusText';
 
 interface InteractiveMapViewProps {
@@ -59,6 +61,7 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
   const [showIndianRailways, setShowIndianRailways] = useState(true);
 
   const [liveVehicles, setLiveVehicles] = useState<LiveTransitVehicle[]>([]);
+  const [activeRoute, setActiveRoute] = useState<ActiveMultiModalRoute | null>(null);
 
   const selectedCity = useMemo(
     () => (selectedCityId ? cities.find((c) => c.id === selectedCityId) ?? null : null),
@@ -151,7 +154,7 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
       }));
     }
 
-    return cityLines.map((line) => {
+    const baseLines: OpenMapPolyline[] = cityLines.map((line) => {
       const isUC = line.status === 'Under Construction' || line.status === 'Partially Operational';
       return {
         id: line.id,
@@ -164,7 +167,40 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
         onClick: () => setSelectedLineId(line.id),
       };
     });
-  }, [selectedCity, showIndianRailways, indianRailways, cityLines, selectedLineId]);
+
+    if (activeRoute && activeRoute.origin.cityId === selectedCity.id) {
+      if (activeRoute.accessCoords) {
+        baseLines.push({
+          id: 'mm-access-leg',
+          coordinates: [
+            activeRoute.accessCoords,
+            [activeRoute.origin.latitude, activeRoute.origin.longitude],
+          ],
+          color: '#0F766E',
+          weight: 4,
+          dashArray: '4 6',
+          opacity: 0.95,
+          label: `Access Leg → ${activeRoute.origin.name}`,
+          sublabel: 'GPS access leg to origin station',
+        });
+      }
+      baseLines.push({
+        id: 'mm-transit-leg',
+        coordinates: [
+          [activeRoute.origin.latitude, activeRoute.origin.longitude],
+          [activeRoute.destination.latitude, activeRoute.destination.longitude],
+        ],
+        color: '#059669',
+        weight: 6,
+        dashArray: '10 6',
+        opacity: 0.96,
+        label: `Door-to-Door Route: ${activeRoute.origin.name} → ${activeRoute.destination.name}`,
+        sublabel: `${activeRoute.distanceKm} km · ${activeRoute.totalMinutes} min · ₹${activeRoute.fareInr}`,
+      });
+    }
+
+    return baseLines;
+  }, [selectedCity, showIndianRailways, indianRailways, cityLines, selectedLineId, activeRoute]);
 
   // Build Open-Source Leaflet Markers
   const mapMarkers: OpenMapMarker[] = useMemo(() => {
@@ -549,6 +585,14 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
             </div>
           ) : (
             <>
+              {/* Multi-Modal Door-to-Door Router & Carbon Impact */}
+              <MultiModalRouteCard
+                cityId={selectedCity.id}
+                userCoords={userCoords}
+                onRouteChange={setActiveRoute}
+                onOpenBooking={onOpenBooking}
+              />
+
               {/* City Summary + Book Ticket */}
               <div className="bg-white border border-[#E2E0DA] rounded-xl p-5 space-y-3">
                 <div className="flex items-start justify-between gap-2">
@@ -663,6 +707,7 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
                   <p className="text-xs text-[#525866]">
                     Interchanges: {selectedStation.interchangeModes.join(' · ')}
                   </p>
+                  <StationAuditWidget station={selectedStation} />
                 </div>
               )}
 

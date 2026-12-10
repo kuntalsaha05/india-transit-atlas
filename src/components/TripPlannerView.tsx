@@ -8,10 +8,15 @@ import {
   MapPin,
   Navigation,
   RefreshCw,
+  Search,
   Ticket,
   Train,
 } from 'lucide-react';
 import { useTransitData } from '../context/TransitDataContext';
+import {
+  RAILWAY_CATEGORY_ORDER,
+  filterIndianRailways,
+} from '../data/indianRailwaysCatalog';
 import { computeWhenToLeave, haversineKm } from '../utils/geoLocation';
 import { OpenMapMarker, OpenMapPolyline, OpenSourceMap } from './OpenSourceMap';
 
@@ -77,6 +82,8 @@ export const TripPlannerView: React.FC<TripPlannerViewProps> = ({
 
   const [plannerTab, setPlannerTab] = useState<'mindtrip' | 'commute' | 'railways'>('mindtrip');
   const [mobileSplit, setMobileSplit] = useState<'list' | 'map'>('list');
+  const [railSearch, setRailSearch] = useState<string>('');
+  const [railCategory, setRailCategory] = useState<string>('ALL');
 
   // Mindtrip-style Travel & Hotel State
   const [originCityId, setOriginCityId] = useState<string>('');
@@ -915,13 +922,44 @@ export const TripPlannerView: React.FC<TripPlannerViewProps> = ({
                   </a>
                 </div>
 
-                <div className="space-y-3">
-                  {indianRailways.map((tr) => (
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <div className="sm:col-span-7 flex items-center gap-2 bg-[#F8F7F4] border border-[#E2E0DA] rounded-lg px-3 min-h-[40px]">
+                    <Search className="w-3.5 h-3.5 text-[#525866] shrink-0" />
+                    <input
+                      type="text"
+                      value={railSearch}
+                      onChange={(e) => setRailSearch(e.target.value)}
+                      placeholder="Filter by train #, name, city, or station code (NDLS, CSMT, HWH)..."
+                      className="w-full text-xs text-[#141821] bg-transparent focus:outline-none"
+                    />
+                  </div>
+                  <select
+                    value={railCategory}
+                    onChange={(e) => setRailCategory(e.target.value)}
+                    aria-label="Filter Indian Railways category"
+                    className="sm:col-span-5 min-h-[40px] px-3 bg-[#F8F7F4] border border-[#E2E0DA] rounded-lg text-xs text-[#141821] focus:outline-none"
+                  >
+                    <option value="ALL">All Categories ({indianRailways.length})</option>
+                    {RAILWAY_CATEGORY_ORDER.filter((cat) =>
+                      indianRailways.some((t) => t.trainType === cat)
+                    ).map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+                  {filterIndianRailways(indianRailways, {
+                    query: railSearch,
+                    category: railCategory,
+                  }).map((tr) => (
                     <div key={tr.id} className="p-4 bg-[#F8F7F4] border border-[#E2E0DA] rounded-lg space-y-2.5">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <div className="text-[11px] font-mono text-[#1D4ED8]">
-                            {tr.trainType} · Train #{tr.trainNumber} · {tr.frequency}
+                            {tr.trainType} · Train #{tr.trainNumber} · {tr.zone ?? 'IR'} · {tr.frequency}
                           </div>
                           <h3 className="text-base font-serif font-semibold text-[#141821]">{tr.trainName}</h3>
                         </div>

@@ -3,12 +3,14 @@ import {
   AlertTriangle,
   Clock,
   Compass,
+  Leaf,
   LocateFixed,
   Navigation,
   Sparkles,
   Ticket,
   Train,
 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { useTransitData } from '../context/TransitDataContext';
 import { AtlasPage, LiveTransitVehicle } from '../types/transit';
 import { formatIstTime, haversineKm } from '../utils/geoLocation';
@@ -47,6 +49,7 @@ export const LiveTransitHelper: React.FC<LiveTransitHelperProps> = ({
   onOpenBooking,
   onNavigate,
 }) => {
+  const { t } = useLanguage();
   const { cities, stations, systems } = useTransitData();
 
   const activeCity = useMemo(
@@ -210,18 +213,35 @@ export const LiveTransitHelper: React.FC<LiveTransitHelperProps> = ({
 
   const isLeaveNowAlert = leaveRemainingSec <= 180; // <= 3 minutes until must-leave time
 
-  const estimatedRideMin = useMemo(() => {
+  const estimatedRideMetrics = useMemo(() => {
     if (!originEntry || !destinationEntry || originEntry.station.id === destinationEntry.station.id) {
-      return 18;
+      return { rideMin: 18, legKm: 8.5, co2SavedKg: 1.22, fareSavedInr: 145 };
     }
-    const legKm = haversineKm(
-      originEntry.station.latitude,
-      originEntry.station.longitude,
-      destinationEntry.station.latitude,
-      destinationEntry.station.longitude
+    const legKm = Math.max(
+      2.2,
+      Number(
+        (
+          haversineKm(
+            originEntry.station.latitude,
+            originEntry.station.longitude,
+            destinationEntry.station.latitude,
+            destinationEntry.station.longitude
+          ) * 1.18
+        ).toFixed(1)
+      )
     );
-    return Math.max(6, Math.round((legKm / 32) * 60) + 4);
+    const rideMin = Math.max(6, Math.round((legKm / 32) * 60) + 4);
+    const co2SavedKg = Number(((legKm * (171 - 28)) / 1000).toFixed(2));
+    const estMetroFare = legKm <= 5 ? 20 : legKm <= 12 ? 30 : legKm <= 21 ? 40 : 50;
+    const estCabFare = Math.max(95, Math.round(45 + legKm * 19));
+    return {
+      rideMin,
+      legKm,
+      co2SavedKg,
+      fareSavedInr: Math.max(40, estCabFare - estMetroFare),
+    };
   }, [originEntry, destinationEntry]);
+  const estimatedRideMin = estimatedRideMetrics.rideMin;
 
   return (
     <section
@@ -236,7 +256,7 @@ export const LiveTransitHelper: React.FC<LiveTransitHelperProps> = ({
               Live Transit Helper · GPS Time-to-Reach & Departure Countdown
             </p>
             <h2 className="text-xl sm:text-2xl font-serif font-semibold text-[#141821]">
-              Station Access Time & Live Leave Alert
+              {t('liveHelperTitle')}
             </h2>
           </div>
 
@@ -375,7 +395,7 @@ export const LiveTransitHelper: React.FC<LiveTransitHelperProps> = ({
                 </div>
               </div>
               <div>
-                <div className="text-[11px] font-sans text-[#525866]">Time to Reach Station</div>
+                <div className="text-[11px] font-sans text-[#525866]">{t('timeToReach')}</div>
                 <div className="text-lg sm:text-xl font-semibold text-[#1D4ED8] mt-0.5">
                   {timeToReachMetrics.travelMin} min
                 </div>
@@ -392,6 +412,18 @@ export const LiveTransitHelper: React.FC<LiveTransitHelperProps> = ({
                   {originSystem?.shortName || activeCity.name}
                 </div>
               </div>
+            </div>
+
+            {/* Sustainability & Cost Impact Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#ECFDF5] border border-[#A7F3D0] rounded-md px-3.5 py-2 text-xs text-[#065F46]">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <Leaf className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  Taking transit saves <strong className="font-mono">{estimatedRideMetrics.co2SavedKg} kg CO₂</strong> &amp;{' '}
+                  <strong className="font-mono">~₹{estimatedRideMetrics.fareSavedInr}</strong> vs. cab ({estimatedRideMetrics.legKm} km)
+                </span>
+              </span>
+              <span className="text-[11px] font-mono text-[#047857]">28g vs 171g CO₂/km</span>
             </div>
           </div>
 
@@ -447,7 +479,7 @@ export const LiveTransitHelper: React.FC<LiveTransitHelperProps> = ({
                           <Clock className="w-4 h-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
                         )}
                         <span className="text-sm font-semibold">
-                          {isLeaveNowAlert ? 'Time to leave now' : 'Upcoming departure countdown'}
+                          {isLeaveNowAlert ? t('timeToLeaveNow') : t('upcomingCountdown')}
                         </span>
                       </div>
                       <span
@@ -490,7 +522,7 @@ export const LiveTransitHelper: React.FC<LiveTransitHelperProps> = ({
                     className="min-h-[42px] flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap"
                   >
                     <Ticket className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Book Ticket</span>
+                    <span>{t('bookTicket')}</span>
                   </button>
                   <button
                     type="button"

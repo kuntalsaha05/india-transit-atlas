@@ -10,6 +10,7 @@ interface SearchModalProps {
   onSelectSystem: (systemId: string) => void;
   onSelectMode: (modeId: ModeId) => void;
   onSelectStationOnMap: (cityId: string, stationId: string) => void;
+  onSelectTrain?: (trainNumber: string) => void;
 }
 
 export const SearchModal: React.FC<SearchModalProps> = ({
@@ -19,10 +20,13 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   onSelectSystem,
   onSelectMode,
   onSelectStationOnMap,
+  onSelectTrain,
 }) => {
-  const { cities, systems, lines, stations, modes } = useTransitData();
+  const { cities, systems, lines, stations, modes, indianRailways } = useTransitData();
   const [query, setQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'all' | 'city' | 'system' | 'line' | 'station' | 'mode'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<
+    'all' | 'city' | 'system' | 'line' | 'station' | 'train' | 'mode'
+  >('all');
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -137,8 +141,44 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         };
       });
 
+    const trainMatches = indianRailways
+      .filter(
+        (tr) =>
+          !q ||
+          tr.trainNumber.toLowerCase().includes(q) ||
+          tr.trainName.toLowerCase().includes(q) ||
+          tr.trainType.toLowerCase().includes(q) ||
+          tr.fromStation.toLowerCase().includes(q) ||
+          tr.toStation.toLowerCase().includes(q) ||
+          (tr.fromCode ?? '').toLowerCase().includes(q) ||
+          (tr.toCode ?? '').toLowerCase().includes(q) ||
+          (tr.zone ?? '').toLowerCase().includes(q) ||
+          (tr.stops?.some(
+            (s) =>
+              s.stationCode.toLowerCase().includes(q) ||
+              s.stationName.toLowerCase().includes(q)
+          ) ??
+            false)
+      )
+      .slice(0, categoryFilter === 'train' ? 18 : 8)
+      .map((tr) => ({
+        kind: 'train' as const,
+        id: tr.id,
+        title: `#${tr.trainNumber} · ${tr.trainName}`,
+        meta: `${tr.trainType} · ${tr.zone ?? 'IR'} · ${tr.fromStation} → ${tr.toStation} · ${tr.durationLabel}`,
+        onPick: () => {
+          onSelectTrain?.(tr.trainNumber);
+          onClose();
+        },
+      }));
+
     const modeMatches = modes
-      .filter((m) => !q || m.name.toLowerCase().includes(q) || m.definition.toLowerCase().includes(q))
+      .filter(
+        (m) =>
+          !q ||
+          m.name.toLowerCase().includes(q) ||
+          m.definition.toLowerCase().includes(q)
+      )
       .map((m) => ({
         kind: 'mode' as const,
         id: m.id,
@@ -151,6 +191,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       }));
 
     const combined = [
+      ...(categoryFilter === 'all' || categoryFilter === 'train' ? trainMatches : []),
       ...(categoryFilter === 'all' || categoryFilter === 'city' ? cityMatches : []),
       ...(categoryFilter === 'all' || categoryFilter === 'system' ? systemMatches : []),
       ...(categoryFilter === 'all' || categoryFilter === 'line' ? lineMatches : []),
@@ -158,47 +199,63 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       ...(categoryFilter === 'all' || categoryFilter === 'mode' ? modeMatches : []),
     ];
 
-    return combined.slice(0, 18);
-  }, [query, categoryFilter, cities, systems, lines, stations, modes, onClose, onSelectCity, onSelectSystem, onSelectMode, onSelectStationOnMap]);
+    return combined.slice(0, 20);
+  }, [
+    query,
+    categoryFilter,
+    cities,
+    systems,
+    lines,
+    stations,
+    modes,
+    indianRailways,
+    onClose,
+    onSelectCity,
+    onSelectSystem,
+    onSelectMode,
+    onSelectStationOnMap,
+    onSelectTrain,
+  ]);
 
   if (!isOpen) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#141821]/45 backdrop-blur-[2px] flex items-start justify-center pt-16 sm:pt-24 px-4"
+      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-start justify-center pt-14 sm:pt-24 px-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Search India Transit Atlas"
+      aria-label="Search TransitGo & India Transit Atlas"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl bg-white border border-[#E2E0DA] rounded-lg shadow-xl overflow-hidden"
+        className="w-full max-w-2xl bg-[#0F172A] border border-slate-700/90 rounded-xl shadow-2xl overflow-hidden text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#E2E0DA]">
-          <Search className="w-4 h-4 text-[#525866] shrink-0" aria-hidden="true" />
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-800 bg-[#111827]">
+          <Search className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Indian cities, metro systems, lines, stations, or operators..."
-            className="w-full text-sm text-[#141821] placeholder:text-[#7D8491] bg-transparent focus:outline-none"
+            placeholder="Search trains (22436, Rajdhani, NDLS), Indian cities, metro lines, or stations..."
+            className="w-full text-sm text-white placeholder:text-slate-500 bg-transparent focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-[#525866] hover:text-[#141821] rounded transition-colors"
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
             aria-label="Close search"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="px-4 py-2.5 bg-[#F8F7F4] border-b border-[#E2E0DA] flex items-center gap-1.5 overflow-x-auto">
+        <div className="px-4 py-2.5 bg-[#0B1120] border-b border-slate-800 flex items-center gap-1.5 overflow-x-auto dark-scroll">
           {(
             [
               { id: 'all', label: 'All Entities' },
+              { id: 'train', label: 'Indian Railways' },
               { id: 'city', label: 'Cities' },
               { id: 'system', label: 'Systems' },
               { id: 'line', label: 'Lines' },
@@ -210,10 +267,10 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setCategoryFilter(tab.id)}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                 categoryFilter === tab.id
-                  ? 'bg-[#141821] text-white'
-                  : 'text-[#525866] hover:bg-[#EBE8E1] hover:text-[#141821]'
+                  ? 'bg-sky-500 text-slate-950 font-semibold'
+                  : 'text-slate-400 hover:bg-slate-800 hover:text-white'
               }`}
             >
               {tab.label}
@@ -221,12 +278,12 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           ))}
         </div>
 
-        <div className="max-h-[380px] overflow-y-auto divide-y divide-[#E2E0DA]">
+        <div className="max-h-[380px] overflow-y-auto dark-scroll divide-y divide-slate-800/80">
           {results.length === 0 ? (
             <div className="px-6 py-10 text-center">
-              <p className="text-sm font-medium text-[#141821]">No matching transit records found</p>
-              <p className="text-xs text-[#525866] mt-1">
-                Try searching for Delhi, Mumbai, Kochi Water Metro, Rajiv Chowk, or DMRC.
+              <p className="text-sm font-medium text-white">No matching transit records found</p>
+              <p className="text-xs text-slate-400 mt-1">
+                Try searching for 12952, Vande Bharat, Toy Train, Delhi, Mumbai, or Kochi Water Metro.
               </p>
             </div>
           ) : (
@@ -235,31 +292,33 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                 key={`${item.kind}-${item.id}`}
                 type="button"
                 onClick={item.onPick}
-                className="w-full px-4 py-3 text-left hover:bg-[#F8F7F4] transition-colors flex items-center justify-between gap-4 group"
+                className="w-full px-4 py-3 text-left hover:bg-[#1E293B] transition-colors flex items-center justify-between gap-4 group"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#1D4ED8] shrink-0">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-sky-400 shrink-0">
                       {item.kind}
                     </span>
-                    <span className="text-sm font-semibold text-[#141821] truncate group-hover:text-[#1D4ED8] transition-colors">
+                    <span className="text-sm font-semibold text-slate-100 truncate group-hover:text-sky-300 transition-colors">
                       {item.title}
                     </span>
                   </div>
-                  <p className="text-xs text-[#525866] mt-0.5 truncate">{item.meta}</p>
+                  <p className="text-xs text-slate-400 mt-0.5 truncate">{item.meta}</p>
                 </div>
-                <ArrowRight className="w-4 h-4 text-[#7D8491] group-hover:text-[#1D4ED8] shrink-0 transition-colors" />
+                <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-sky-400 shrink-0 transition-colors" />
               </button>
             ))
           )}
         </div>
 
-        <div className="px-4 py-2.5 bg-[#F8F7F4] border-t border-[#E2E0DA] flex items-center justify-between text-[11px] text-[#525866]">
+        <div className="px-4 py-2.5 bg-[#0B1120] border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
           <span className="flex items-center gap-2">
-            <Train className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{systems.length} systems · {lines.length} lines · {stations.length} stations indexed</span>
+            <Train className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+            <span>
+              {indianRailways.length} trains · {systems.length} systems · {lines.length} lines · {stations.length} stations
+            </span>
           </span>
-          <span className="hidden sm:flex items-center gap-1.5 font-mono">
+          <span className="hidden sm:flex items-center gap-1.5 font-mono text-slate-500">
             <MapPin className="w-3 h-3" aria-hidden="true" />
             <span>ESC to close</span>
           </span>

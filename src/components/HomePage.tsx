@@ -20,14 +20,19 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { SupportedLang, useLanguage } from '../context/LanguageContext';
 import { useTransitData } from '../context/TransitDataContext';
 import { AtlasPage, ModeId } from '../types/transit';
 import { findNearestStations } from '../utils/geoLocation';
+import { CommuterVaultBar } from './CommuterVaultBar';
 import { ImageWithFallback } from './ImageWithFallback';
 import { LiveTransitHelper } from './LiveTransitHelper';
 import { OpenMapMarker, OpenSourceMap } from './OpenSourceMap';
+import { PWAInstallButton } from './PWAInstallControls';
+import { RailwaysRunningStatusBoard } from './RailwaysRunningStatusBoard';
 import { RealTimeNetworkStatus } from './RealTimeNetworkStatus';
 import { StatusLabel } from './StatusText';
+import { SuburbanDepartureBoard } from './SuburbanDepartureBoard';
 
 interface HomePageProps {
   activeCityId: string;
@@ -56,6 +61,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenMapCity,
   onOpenBooking,
 }) => {
+  const { lang, setLang, t, languages } = useLanguage();
   const {
     modes,
     cities,
@@ -216,7 +222,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               aria-label="Select active transit city hub"
               value={activeCityId}
@@ -232,14 +238,27 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </option>
               ))}
             </select>
+            <select
+              aria-label="Select interface language"
+              value={lang}
+              onChange={(e) => setLang(e.target.value as SupportedLang)}
+              className="min-h-[38px] bg-[#F8F7F4] border border-[#E2E0DA] rounded-md px-2.5 text-xs font-medium text-[#141821]"
+            >
+              {languages.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.nativeLabel}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               onClick={onRequestLocate}
               className="min-h-[38px] inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-[#1D4ED8] bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] rounded-md transition-colors whitespace-nowrap"
             >
               <LocateFixed className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Locate Me</span>
+              <span>{t('locateMe')}</span>
             </button>
+            <PWAInstallButton compact />
           </div>
         </div>
 
@@ -251,7 +270,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 Customer-First Mobility & Travel Companion · 2026 Live Fares
               </p>
               <h1 className="text-3xl sm:text-5xl font-serif font-semibold tracking-tight text-[#141821] leading-[1.1] text-balance">
-                Plan, Track & Book India’s Metro, Rail & Bus Networks
+                {t('heroHeadline')}
               </h1>
               <p className="text-sm sm:text-base text-[#525866] leading-relaxed max-w-xl">
                 Open-source OpenStreetMap routing, live IST metro & bus estimates with smart “when to leave” timing, real 2026 ticket fares with direct official booking, Indian Railways corridors, and transit-connected hotel trip planning.
@@ -304,7 +323,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="min-h-[46px] inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap"
               >
                 <Ticket className="w-4 h-4" aria-hidden="true" />
-                <span>Book Official Ticket</span>
+                <span>{t('bookOfficialTicket')}</span>
               </button>
               <button
                 type="button"
@@ -312,7 +331,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="min-h-[46px] inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#141821] bg-white border border-[#E2E0DA] hover:border-[#141821] rounded-md transition-colors whitespace-nowrap"
               >
                 <Sparkles className="w-4 h-4 text-[#B45309]" aria-hidden="true" />
-                <span>Trip & Hotel Planner</span>
+                <span>{t('tripHotelPlanner')}</span>
               </button>
               <button
                 type="button"
@@ -320,7 +339,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="min-h-[46px] inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-[#141821] hover:text-[#1D4ED8] underline underline-offset-4 decoration-[#C7C2B6] hover:decoration-[#1D4ED8] transition-colors whitespace-nowrap"
               >
                 <Compass className="w-4 h-4" aria-hidden="true" />
-                <span>OpenStreetMap Atlas</span>
+                <span>{t('openStreetMapAtlas')}</span>
               </button>
             </div>
           </div>
@@ -390,6 +409,13 @@ export const HomePage: React.FC<HomePageProps> = ({
         onOpenMapCity={onOpenMapCity}
         onOpenBooking={onOpenBooking}
         onNavigate={onNavigate}
+      />
+
+      {/* 2A-1. Saved Commutes & NCMC Smart Card Balance Vault */}
+      <CommuterVaultBar
+        activeCityId={activeCityId}
+        onOpenMapCity={onOpenMapCity}
+        onOpenBooking={onOpenBooking}
       />
 
       {/* 2A. Customer-First Direct Ticketing & 2026 Fares for Active City */}
@@ -475,6 +501,12 @@ export const HomePage: React.FC<HomePageProps> = ({
         onSelectCity={onSelectCity}
         onOpenBooking={onOpenBooking}
       />
+
+      {/* 2C. GTFS-Compatible Live Suburban EMU, RRTS & Trunk Platform Departure Boards */}
+      <SuburbanDepartureBoard activeCityId={activeCityId} />
+
+      {/* 2D. Indian Railways Live Running Status, Platform Prediction, Coach Rake & PNR Lookup */}
+      <RailwaysRunningStatusBoard />
 
       {/* 3. Indian Railways (Vande Bharat / RRTS) & Coming Soon Cities */}
       <section className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8">

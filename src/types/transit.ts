@@ -208,13 +208,47 @@ export interface SystemTicketingProfile {
   fareSlabs: FareSlab[];
 }
 
+export type IndianRailwayCategory =
+  | 'Vande Bharat'
+  | 'Vande Bharat Sleeper'
+  | 'Amrit Bharat'
+  | 'Rajdhani'
+  | 'Shatabdi'
+  | 'Gatimaan'
+  | 'Tejas'
+  | 'Duronto'
+  | 'Garib Rath'
+  | 'Humsafar'
+  | 'Jan Shatabdi'
+  | 'Sampark Kranti'
+  | 'Double Decker'
+  | 'Superfast Express'
+  | 'Mail / Express'
+  | 'Heritage Mountain Rail'
+  | 'Intercity Express'
+  | 'Namo Bharat RRTS'
+  | 'Passenger / MEMU';
+
+export interface IndianRailwayStop {
+  stationCode: string;
+  stationName: string;
+  scheduledTimeIst: string;
+  distanceKm: number;
+  predictedPlatform: string;
+  haltMin: number;
+}
+
 export interface IndianRailwayCorridor {
   id: string;
   trainNumber: string;
   trainName: string;
-  trainType: 'Vande Bharat' | 'Rajdhani' | 'Shatabdi' | 'Intercity Express' | 'Namo Bharat RRTS' | 'Duronto';
+  trainType: IndianRailwayCategory;
+  zone?: string;
+  zoneName?: string;
   fromCityId: string;
   toCityId: string;
+  fromCode?: string;
+  toCode?: string;
   fromStation: string;
   toStation: string;
   distanceKm: number;
@@ -222,12 +256,15 @@ export interface IndianRailwayCorridor {
   departureTimeIst: string;
   arrivalTimeIst: string;
   frequency: string;
+  routeHighlight?: string;
   faresInr: {
     className: string;
     priceInr: number;
   }[];
   irctcUrl: string;
   utsAvailable?: boolean;
+  coachComposition?: string[];
+  stops?: IndianRailwayStop[];
   coordinatesPath: [number, number][];
 }
 

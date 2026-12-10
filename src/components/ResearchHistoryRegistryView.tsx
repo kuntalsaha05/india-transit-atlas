@@ -2,6 +2,12 @@ import React, { useMemo, useState } from 'react';
 import { Database, Download, ExternalLink, Plus, RotateCcw } from 'lucide-react';
 import { useTransitData } from '../context/TransitDataContext';
 import { ModeId, OperationalStatus } from '../types/transit';
+import {
+  buildAtlasGeoJson,
+  buildStationsCsv,
+  buildSystemsCsv,
+  triggerFileDownload,
+} from '../utils/openDataExport';
 
 interface ResearchHistoryRegistryViewProps {
   onSelectCity: (cityId: string) => void;
@@ -14,6 +20,7 @@ export const ResearchHistoryRegistryView: React.FC<ResearchHistoryRegistryViewPr
     milestones,
     sources,
     cities,
+    comingSoonCities,
     modes,
     systems,
     lines,
@@ -159,18 +166,48 @@ export const ResearchHistoryRegistryView: React.FC<ResearchHistoryRegistryViewPr
     const payload = {
       exportedAt: new Date().toISOString(),
       cities,
+      comingSoonCities,
       systems,
       lines,
       stations,
       sources,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'india-transit-atlas-dataset.json';
-    a.click();
-    URL.revokeObjectURL(url);
+    triggerFileDownload(
+      JSON.stringify(payload, null, 2),
+      'india-transit-atlas-dataset.json',
+      'application/json'
+    );
+    setFeedbackMsg('Exported complete relational JSON dataset (including Future Pipeline cities).');
+  };
+
+  const handleExportGeoJson = () => {
+    const geojson = buildAtlasGeoJson({
+      cities,
+      comingSoonCities,
+      systems,
+      lines,
+      stations,
+    });
+    triggerFileDownload(
+      JSON.stringify(geojson, null, 2),
+      'india-transit-atlas-corridors.geojson',
+      'application/geo+json'
+    );
+    setFeedbackMsg(
+      `Exported RFC 7946 GeoJSON with ${geojson.features.length} features (corridor LineStrings, station Points, and Future Pipeline markers) ready for QGIS / Leaflet.`
+    );
+  };
+
+  const handleExportSystemsCsv = () => {
+    const csv = buildSystemsCsv(systems, cities);
+    triggerFileDownload(csv, 'india-transit-atlas-systems.csv', 'text/csv;charset=utf-8');
+    setFeedbackMsg(`Exported ${systems.length} transit systems to CSV.`);
+  };
+
+  const handleExportStationsCsv = () => {
+    const csv = buildStationsCsv(stations, cities, systems);
+    triggerFileDownload(csv, 'india-transit-atlas-stations.csv', 'text/csv;charset=utf-8');
+    setFeedbackMsg(`Exported ${stations.length} geocoded stations to CSV.`);
   };
 
   return (
@@ -356,14 +393,38 @@ export const ResearchHistoryRegistryView: React.FC<ResearchHistoryRegistryViewPr
                 Add verified lines, station coordinates, or source citations directly to the normalized registry. All Homepage KPIs, City Profiles, Maps, and Analytics charts recompute immediately.
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleExportGeoJson}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-md transition-colors whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>GeoJSON</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportSystemsCsv}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-[#E2E0DA] hover:border-[#141821] text-[#141821] rounded-md transition-colors whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Systems CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportStationsCsv}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-[#E2E0DA] hover:border-[#141821] text-[#141821] rounded-md transition-colors whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Stations CSV</span>
+              </button>
               <button
                 type="button"
                 onClick={handleExportJson}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#141821] hover:bg-[#1D4ED8] text-white rounded-md transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#141821] hover:bg-[#1D4ED8] text-white rounded-md transition-colors whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Export JSON</span>
+                <span>Full JSON</span>
               </button>
               {hasCustomEntries && (
                 <button
@@ -372,7 +433,7 @@ export const ResearchHistoryRegistryView: React.FC<ResearchHistoryRegistryViewPr
                     resetRegistry();
                     setFeedbackMsg('Registry restored to verified baseline dataset.');
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-[#E2E0DA] hover:border-[#B91C1C] text-[#B91C1C] rounded-md transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-[#E2E0DA] hover:border-[#B91C1C] text-[#B91C1C] rounded-md transition-colors whitespace-nowrap"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Reset Baseline</span>
