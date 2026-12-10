@@ -206,17 +206,8 @@ export function createUnifiedTransitRouter(): Router {
     },
   ];
 
-  // 1. Unified API Gateway Status (never exposes secret values)
+  // 1. Unified API Gateway Status (Zero-Key Free Stack + Built-in Gemini; third-party partner keys deferred to Future Milestone)
   router.get('/gateway-status', (_req, res) => {
-    const irctcLive = Boolean(
-      process.env.IRCTC_RAPIDAPI_KEY &&
-        ALLOWED_IRCTC_HOSTS.has((process.env.IRCTC_RAPIDAPI_HOST || 'irctc1.p.rapidapi.com').toLowerCase())
-    );
-    const ondcLive = Boolean(
-      process.env.ONDC_BAP_API_KEY &&
-        isAllowedUpstreamUrl(process.env.ONDC_BAP_URI, ALLOWED_ONDC_HOSTS)
-    );
-    const gtfsRtLive = Boolean(process.env.GTFS_RT_API_KEY);
     const searchGroundingLive = Boolean(process.env.GEMINI_API_KEY);
 
     res.json({
@@ -225,39 +216,37 @@ export function createUnifiedTransitRouter(): Router {
       providers: [
         {
           id: 'ondc-mobility',
-          name: 'ONDC / Beckn Mobility Ticketing (Metro, Bus, Water)',
-          mode: ondcLive ? 'live-partner' : 'beckn-sandbox',
-          statusLabel: ondcLive ? 'Live ONDC BAP Connected' : 'Built-in Beckn Sandbox Active',
+          name: 'In-App Metro, Bus & Water QR Ticketing',
+          mode: 'beckn-sandbox',
+          statusLabel: 'Active · ₹0 Built-In Beckn Engine (No Key Needed)',
           capabilities: ['Fare Quote', 'In-App AFC QR Issue', 'Dynamic QR Refresh', 'In-App Cancel'],
-          envVarsRequiredForLive: ['ONDC_BAP_URI', 'ONDC_BAP_API_KEY'],
+          envVarsRequiredForLive: ['Future Milestone: ONDC Production BAP'],
         },
         {
           id: 'indian-railways',
-          name: 'Indian Railways Unified Control (PNR, Availability & Booking)',
-          mode: irctcLive ? 'live-partner' : 'beckn-sandbox',
-          statusLabel: irctcLive
-            ? 'Live Rail Partner API Connected'
-            : 'Built-in 103-Train Engine & Sandbox Active',
-          capabilities: ['Live Seat Availability', 'Itemized GST Fare', 'In-App PNR Status', 'In-App Booking & Cancel'],
-          envVarsRequiredForLive: ['IRCTC_RAPIDAPI_KEY', 'IRCTC_RAPIDAPI_HOST'],
+          name: 'Indian Railways Unified Control (103 Trains, PNR & Booking)',
+          mode: 'beckn-sandbox',
+          statusLabel: 'Active · ₹0 Built-In Rail Schedule & PNR Engine (No Key Needed)',
+          capabilities: ['Seat Availability', 'Itemized GST Fare', 'In-App PNR Status', 'In-App Booking & Cancel'],
+          envVarsRequiredForLive: ['Future Milestone: IRCTC B2B PSP'],
         },
         {
           id: 'gtfs-rt',
-          name: 'GTFS-RT Vehicle Telemetry & Platform Boards',
-          mode: gtfsRtLive ? 'live-partner' : 'beckn-sandbox',
-          statusLabel: gtfsRtLive ? 'Live GTFS-RT Feed Connected' : 'IST Timetable Synthesis Active',
+          name: 'Live IST Vehicle Telemetry & Platform Boards',
+          mode: 'beckn-sandbox',
+          statusLabel: 'Active · ₹0 IST Timetable & Suburban EMU Engine (No Key Needed)',
           capabilities: ['Live Vehicle Positions', 'Suburban EMU & RRTS Boards', 'Service Alerts'],
-          envVarsRequiredForLive: ['GTFS_RT_API_KEY'],
+          envVarsRequiredForLive: ['Future Milestone: Regional GTFS-RT Keys'],
         },
         {
           id: 'live-grounding',
-          name: 'Real-Time Web Schedule & Fare Verification',
+          name: 'Real-Time Web Schedule & 5-Digit Train Verification',
           mode: searchGroundingLive ? 'live-partner' : 'beckn-sandbox',
           statusLabel: searchGroundingLive
-            ? 'Server Search Grounding Ready'
-            : 'Curated 2026 Tariff Cache Active',
-          capabilities: ['Any 5-Digit Train Lookup', '2026 Tariff Verification'],
-          envVarsRequiredForLive: ['GEMINI_API_KEY'],
+            ? 'Active · Built-In Gemini Web Grounding Connected'
+            : 'Active · Curated 2026 Tariff Cache',
+          capabilities: ['Any 5-Digit Train Lookup', 'Live 2026 Tariff & Opening Verification'],
+          envVarsRequiredForLive: ['GEMINI_API_KEY (Built-in)'],
         },
       ],
     });
@@ -533,7 +522,7 @@ export function createUnifiedTransitRouter(): Router {
       generatedAtIst: formatIstNow(),
       pnrNumber: pnr,
       message:
-        `PNR ${pnr} is a valid 10-digit Indian Railways PNR, not booked inside this session. To fetch external IRCTC PNRs in-app without leaving the page, configure IRCTC_RAPIDAPI_KEY on the server—or try sample booked PNR 2418905632.`,
+        `PNR ${pnr} is a valid 10-digit Indian Railways PNR not booked inside this TransitGo session. Try sample Vande Bharat PNR 2418905632, book any train in-app to inspect its live PNR immediately, or use the official IR PNR link below.`,
       sampleBookedPnr: '2418905632',
     });
   });

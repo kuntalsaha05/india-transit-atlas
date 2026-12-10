@@ -15,6 +15,7 @@ India Transit Atlas brings together structured, verifiable transit infrastructur
 - [Installation & Local Development](#installation--local-development)
 - [API Endpoints](#api-endpoints)
 - [Data Classification & Verification Methodology](#data-classification--verification-methodology)
+- [Deploy Live to GitHub Pages (₹0 Static Hosting)](#deploy-live-to-github-pages-0-static-hosting)
 - [Deployment to Google Cloud Run](#deployment-to-google-cloud-run)
 - [Open Data & Map Attribution](#open-data--map-attribution)
 - [License](#license)
@@ -171,6 +172,7 @@ The unified Express + Vite server runs on **[http://localhost:3000](http://local
 | :--- | :--- |
 | `npm run dev` | Starts the Express backend with Vite middleware on port `3000` (`tsx server.ts`) |
 | `npm run build` | Builds the optimized production frontend bundle into `dist/` |
+| `npm run build:pages` | Builds the 100% static GitHub Pages bundle with subpath-safe assets and browser runtime |
 | `npm run start` | Runs the production Node.js server (`node server.ts`) |
 | `npm run lint` | Runs strict TypeScript type-checking (`tsc --noEmit`) |
 | `npm run preview` | Previews the static Vite production bundle |
@@ -200,6 +202,10 @@ The Express server (`server.ts`) exposes the following routes:
 | `POST` | `/api/unified/tickets/book` | Issues AFC/ONDC QR passes or confirms Indian Railways bookings (returning a 10-digit PNR & coach/berth) without leaving the app. |
 | `POST` | `/api/unified/tickets/:id/refresh-qr` | Rotates the dynamic AFC gate QR token and extends validity for an active in-app pass. |
 | `POST` | `/api/unified/tickets/:id/cancel` | Cancels an active in-app pass or railway PNR and calculates instant refund amounts. |
+| `GET` | `/api/free-live/status` | Reports active status of the ₹0 open-source live stack (Photon OSM geocoder, OSRM router, OpenRailwayMap, and GTFS-RT Protobuf decoder). |
+| `GET` | `/api/free-live/geocode?q=&lat=&lng=` | Proxies free all-India address & landmark autocomplete via OpenStreetMap Photon bounded to India. |
+| `GET` | `/api/free-live/route?fromLat=&fromLng=&toLat=&toLng=&profile=` | Returns real street-level GeoJSON polylines, road distance, duration, and turn-by-turn street instructions via OSRM (`driving`, `cycling`, `foot`). |
+| `GET` | `/api/free-live/gtfs-rt` | Decodes real-time GTFS-RT Protobuf `VehiclePositions.pb` streams (ready for free Delhi OTD `GTFS_RT_API_KEY`). |
 | `POST` | `/api/network-status/verify` | Uses server-side Google Search grounding (via `GEMINI_API_KEY`) to verify current 2026 fares and recent corridor inaugurations. |
 | `POST` | `/api/travel-planner/mindtrip` | Generates structured multi-day itineraries, hotel recommendations, and INR budget breakdowns grounded in live web data. |
 
@@ -211,6 +217,22 @@ India Transit Atlas enforces consistent research rules across all datasets:
 1. **Strict Lifecycle Separation:** Operational route kilometers (`Operational` / `Partially Operational`) are never combined with `Under Construction`, `Approved`, or `Proposed` corridors in national totals or charts.
 2. **Dated & Attributed Figures:** Every city profile, ridership snapshot, and fare schedule carries an explicit reporting period and references primary official sources (DMRC, BMRCL, MMRDA, MMMOCL, CMRL, KMRL, HMRL, MahaMetro, UPMRC, MoHUA compendiums, and Indian Railways).
 3. **Direct Official Ticketing:** Ticket calculations serve as transparent guidance; actual ticket purchases are handed off directly to official operator portals, IRCTC, UTS Mobile, or operator WhatsApp QR channels.
+
+---
+
+## Deploy Live to GitHub Pages (₹0 Static Hosting)
+
+This repository includes an automated GitHub Actions workflow (`.github/workflows/deploy-pages.yml`) and a zero-key browser static runtime (`src/utils/staticPagesRuntime.ts`) so **every interactive feature works live on GitHub Pages** without needing a backend server or third-party API keys:
+
+- **15 Operational Indian Cities & 103 Indian Railways Trains** (live IST running status, coach layouts, and class-wise seat availability)
+- **Live OpenStreetMap Photon Geocoder & OSRM Turn-by-Turn Street Routing** directly from the browser
+- **In-App Metro/ONDC QR Passes, 10-Digit PNR Booking & Station Audits** saved locally in `localStorage`
+- **Zero Secrets Exposed:** `GEMINI_API_KEY` is never bundled into the static site
+
+### Publish in 3 Steps
+1. **Push this project to a GitHub repository** on the `main` branch.
+2. In GitHub, open **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
+3. Push any commit to `main` (or click **Actions → Deploy TransitGo to GitHub Pages → Run workflow**). Your live site will publish at `https://<your-username>.github.io/<repo-name>/`.
 
 ---
 
@@ -301,7 +323,13 @@ gcloud run services update india-transit-atlas \
 - [x] **Open Research Dataset Exports:** One-click RFC 7946 **GeoJSON** (corridor `LineString` + station `Point` features) and **CSV** exports in the Data Registry Workbench.
 - [x] **Sustainability & Carbon Impact Tracker:** Per-trip and monthly `CO₂` and `₹` savings comparisons across Transit vs. Two-Wheeler vs. Car/Cab.
 - [x] **Tier-2 & Tier-3 City Graduation:** Promoted **Kanpur**, **Agra**, and **Indore** from Future Pipeline into full operational 15-section city profiles (15 operational cities total) with lines, stations, 2026 fares, and transit-walkable hotels.
-- [x] **Live IRCTC Running Status, Coach Composition & PNR Lookup:** Interactive intercity train tracker (`/api/railways/running-status`) with predicted platforms, engine-to-tail coach rake diagrams, and local 10-digit PNR verification with official NTES/IRCTC handoffs.
+- [x] **Live IRCTC Running Status, Coach Composition & PNR Lookup:** Interactive intercity train tracker (`/api/railways/running-status`) with predicted platforms, engine-to-tail coach rake diagrams, and in-app 10-digit PNR booking & lookup.
+- [x] **₹0 Zero-Key Live Open Transit Stack:** All-India OpenStreetMap Photon address autocomplete (`/api/free-live/geocode`), real street-level OSRM turn-by-turn routing (`/api/free-live/route`), OpenRailwayMap track overlays, and built-in GTFS-RT Protobuf decoding—running 100% free with only the built-in `GEMINI_API_KEY`.
+
+### Phase 4 — Future Milestone: Third-Party Operator & B2B Partner API Keys
+- [ ] **IRCTC Authorized B2B PSP Integration:** Plug production IRCTC partner credentials into the existing `/api/unified/railways/*` adapters for live external PNR & production ticket issuance.
+- [ ] **ONDC Production Mobility BAP Onboarding:** Connect a registered ONDC Buyer App gateway (`ONDC_BAP_URI` / `ONDC_BAP_API_KEY`) for gate-scannable production Metro & Bus QR tickets.
+- [ ] **Regional Live GTFS-RT Bus & Metro GPS Keys:** Connect regional open-data agency keys (e.g., Delhi OTD `GTFS_RT_API_KEY`, BMRCL, KMRL) directly into the built-in Protobuf vehicle decoder.
 
 ---
 

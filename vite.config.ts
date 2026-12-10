@@ -5,7 +5,12 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const isGhPages = process.env.GITHUB_PAGES === 'true';
+  const base = process.env.VITE_BASE_PATH || (isGhPages ? './' : '/');
+  const assetPrefix = isGhPages ? '' : '/';
+
   return {
+    base,
     plugins: [
       react(),
       tailwindcss(),
@@ -19,7 +24,7 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: '/',
+          id: isGhPages ? './' : '/',
           name: 'India Transit Atlas',
           short_name: 'TransitAtlas',
           description:
@@ -27,23 +32,23 @@ export default defineConfig(() => {
           theme_color: '#141821',
           background_color: '#F8F7F4',
           display: 'standalone',
-          start_url: '/',
-          scope: '/',
+          start_url: isGhPages ? './' : '/',
+          scope: isGhPages ? './' : '/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: `${assetPrefix}pwa-192x192.png`,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: `${assetPrefix}pwa-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: `${assetPrefix}pwa-maskable-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',

@@ -69,6 +69,30 @@ interface AlertSummary {
   headline: string;
 }
 
+interface FreeGeocodeResult {
+  id: string;
+  name: string;
+  subtitle: string;
+  lat: number;
+  lng: number;
+}
+
+interface FreeOsrmRoute {
+  profile: 'driving' | 'cycling' | 'foot';
+  source: 'osrm-live' | 'haversine-fallback';
+  distanceKm: number;
+  durationMin: number;
+  coordinates: [number, number][];
+  steps: { instruction: string; roadName: string; distanceMeters: number; durationSec: number }[];
+}
+
+interface LiveOsrmBundle {
+  walkAccess: FreeOsrmRoute | null;
+  scooterLastMile: FreeOsrmRoute | null;
+  directDrive: FreeOsrmRoute | null;
+  directBike: FreeOsrmRoute | null;
+}
+
 interface TransitGoPlannerViewProps {
   activeCityId: string;
   userCoords: [number, number] | null;
@@ -171,6 +195,12 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
   const [destText, setDestText] = useState<string>('Work (Downtown)');
   const [selectedOriginStationId, setSelectedOriginStationId] = useState<string>('home');
   const [selectedDestStationId, setSelectedDestStationId] = useState<string>('work');
+  const [originCoordsOverride, setOriginCoordsOverride] = useState<[number, number] | null>(null);
+  const [destCoordsOverride, setDestCoordsOverride] = useState<[number, number] | null>(null);
+  const [originOsmSuggestions, setOriginOsmSuggestions] = useState<FreeGeocodeResult[]>([]);
+  const [destOsmSuggestions, setDestOsmSuggestions] = useState<FreeGeocodeResult[]>([]);
+  const [originSearching, setOriginSearching] = useState<boolean>(false);
+  const [destSearching, setDestSearching] = useState<boolean>(false);
   const [showOriginMenu, setShowOriginMenu] = useState(false);
   const [showDestMenu, setShowDestMenu] = useState(false);
 
@@ -190,8 +220,16 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
     traffic: false,
   });
 
-  // Live backend vehicles & system alerts
+  // Live backend vehicles, GTFS-RT live count, OSRM street routes & system alerts
   const [liveVehicles, setLiveVehicles] = useState<LiveTransitVehicle[]>([]);
+  const [gtfsRtLiveCount, setGtfsRtLiveCount] = useState<number>(0);
+  const [osrmBundle, setOsrmBundle] = useState<LiveOsrmBundle>({
+    walkAccess: null,
+    scooterLastMile: null,
+    directDrive: null,
+    directBike: null,
+  });
+  const [osrmLoading, setOsrmLoading] = useState<boolean>(false);
   const [cityAlert, setCityAlert] = useState<AlertSummary | null>(null);
   const [nowTick, setNowTick] = useState<Date>(() => new Date());
 
@@ -204,6 +242,10 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
   // Reset origin/destination display names when city switches (or apply explicit route preset)
   useEffect(() => {
     const hub = cityStations[0];
+    setOriginCoordsOverride(null);
+    setDestCoordsOverride(null);
+    setOriginOsmSuggestions([]);
+    setDestOsmSuggestions([]);
     if (routePresetNonce > 0 && (initialOriginName || initialDestName)) {
       if (initialOriginName) setOriginText(initialOriginName);
       if (initialDestName) setDestText(initialDestName);
@@ -228,14 +270,79 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
     setNavActive(false);
   }, [activeCity.id, activeCity.name, cityStations, initialOriginName, initialDestName, routePresetNonce]);
 
-  // Fetch live vehicles & alerts for the active city
+  // Debounced free Photon / OpenStreetMap All-India autocomplete for Origin
+  useEffect(() => {
+    if (!showOriginMenu) return;
+    const trimmed = originText.trim();
+    if (trimmed.length < 2 || trimmed.startsWith('Current Location')) {
+      setOriginOsmSuggestions([]);
+      setOriginSearching(false);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setOriginSearching(true);
+      try {
+        const res = await fetch(
+          `/api/free-live/geocode?q=${encodeURIComponent(trimmed)}&lat=${activeCity.coordinates[0]}&lng=${activeCity.coordinates[1]}`
+        );
+        const body = (await res.json()) as { results?: FreeGeocodeResult[] };
+        if (!cancelled && res.ok && Array.isArray(body.results)) {
+          setOriginOsmSuggestions(body.results);
+        }
+      } catch {
+        if (!cancelled) setOriginOsmSuggestions([]);
+      } finally {
+        if (!cancelled) setOriginSearching(false);
+      }
+    }, 280);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [originText, showOriginMenu, activeCity.coordinates]);
+
+  // Debounced free Photon / OpenStreetMap All-India autocomplete for Destination
+  useEffect(() => {
+    if (!showDestMenu) return;
+    const trimmed = destText.trim();
+    if (trimmed.length < 2 || trimmed.startsWith('Work (')) {
+      setDestOsmSuggestions([]);
+      setDestSearching(false);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setDestSearching(true);
+      try {
+        const res = await fetch(
+          `/api/free-live/geocode?q=${encodeURIComponent(trimmed)}&lat=${activeCity.coordinates[0]}&lng=${activeCity.coordinates[1]}`
+        );
+        const body = (await res.json()) as { results?: FreeGeocodeResult[] };
+        if (!cancelled && res.ok && Array.isArray(body.results)) {
+          setDestOsmSuggestions(body.results);
+        }
+      } catch {
+        if (!cancelled) setDestOsmSuggestions([]);
+      } finally {
+        if (!cancelled) setDestSearching(false);
+      }
+    }, 280);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [destText, showDestMenu, activeCity.coordinates]);
+
+  // Fetch live vehicles (including real Delhi OTD GTFS-RT buses when configured) & alerts for the active city
   useEffect(() => {
     let cancelled = false;
     fetch(`/api/live-transit?cityId=${encodeURIComponent(activeCity.id)}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { vehicles?: LiveTransitVehicle[] } | null) => {
+      .then((data: { vehicles?: LiveTransitVehicle[]; gtfsRtLiveCount?: number } | null) => {
         if (!cancelled && data?.vehicles) {
           setLiveVehicles(data.vehicles);
+          setGtfsRtLiveCount(data.gtfsRtLiveCount ?? 0);
         }
       })
       .catch(() => {});
@@ -263,15 +370,33 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
     const cityLat = activeCity.coordinates[0];
     const cityLng = activeCity.coordinates[1];
 
-    const stationA: Station | undefined =
-      cityStations.find((s) => s.id === selectedOriginStationId) ?? cityStations[0];
-    const stationB: Station | undefined =
-      cityStations.find((s) => s.id === selectedDestStationId && s.id !== stationA?.id) ??
-      cityStations[1] ??
-      cityStations[0];
+    const findNearestStation = (pt: [number, number], excludeId?: string): Station | undefined => {
+      let best: Station | undefined;
+      let bestDist = Infinity;
+      for (const s of cityStations) {
+        if (excludeId && s.id === excludeId) continue;
+        const d = haversineKm(pt[0], pt[1], s.latitude, s.longitude);
+        if (d < bestDist) {
+          bestDist = d;
+          best = s;
+        }
+      }
+      return best;
+    };
 
-    // Use user GPS if within 45 km of active city, else realistic neighborhood offset from first station
+    const stationA: Station | undefined = originCoordsOverride
+      ? findNearestStation(originCoordsOverride)
+      : cityStations.find((s) => s.id === selectedOriginStationId) ?? cityStations[0];
+
+    const stationB: Station | undefined = destCoordsOverride
+      ? findNearestStation(destCoordsOverride, stationA?.id)
+      : cityStations.find((s) => s.id === selectedDestStationId && s.id !== stationA?.id) ??
+        cityStations[1] ??
+        cityStations[0];
+
+    // Use user GPS if within 45 km of active city (unless explicit OSM origin picked)
     const useLiveGps =
+      !originCoordsOverride &&
       userCoords &&
       haversineKm(userCoords[0], userCoords[1], cityLat, cityLng) < 45;
 
@@ -284,30 +409,26 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
         ? [stationB.latitude, stationB.longitude]
         : [metroStart[0] + 0.036, metroStart[1] + 0.029];
 
-    const originPt: [number, number] = useLiveGps
-      ? userCoords
-      : [metroStart[0] - 0.0085, metroStart[1] - 0.0072];
-
-    const destPt: [number, number] = [metroEnd[0] + 0.0125, metroEnd[1] + 0.0115];
-
     const primaryLine = cityLines[0];
+    const useStationSpan = Boolean(originCoordsOverride || destCoordsOverride);
     const metroCoords: [number, number][] =
-      primaryLine && primaryLine.coordinatesPath.length >= 2
+      !useStationSpan && primaryLine && primaryLine.coordinatesPath.length >= 2
         ? primaryLine.coordinatesPath.slice(0, 4)
-        : interpolatePath(metroStart, metroEnd, 0.004, -0.003);
+        : interpolatePath(metroStart, metroEnd, 0.003, -0.0025);
 
     const actualMetroStart = metroCoords[0];
     const actualMetroEnd = metroCoords[metroCoords.length - 1];
-    const actualOrigin: [number, number] = useLiveGps
+    const actualOrigin: [number, number] = originCoordsOverride
+      ? originCoordsOverride
+      : useLiveGps
       ? userCoords
       : [actualMetroStart[0] - 0.0068, actualMetroStart[1] - 0.0056];
-    const actualDest: [number, number] = [
-      actualMetroEnd[0] + 0.0105,
-      actualMetroEnd[1] + 0.0088,
-    ];
+    const actualDest: [number, number] = destCoordsOverride
+      ? destCoordsOverride
+      : [actualMetroEnd[0] + 0.0105, actualMetroEnd[1] + 0.0088];
 
     const distKm = Math.max(
-      4.5,
+      1.2,
       Number(haversineKm(actualOrigin[0], actualOrigin[1], actualDest[0], actualDest[1]).toFixed(1))
     );
 
@@ -323,20 +444,103 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
       alightStationName: stationB?.name || primaryLine?.terminalStation || 'Downtown Interchange',
       distKm,
     };
-  }, [activeCity, cityStations, cityLines, selectedOriginStationId, selectedDestStationId, userCoords]);
+  }, [
+    activeCity,
+    cityStations,
+    cityLines,
+    selectedOriginStationId,
+    selectedDestStationId,
+    originCoordsOverride,
+    destCoordsOverride,
+    userCoords,
+  ]);
 
-  // Build rich multi-modal itineraries anchored to live IST clock
+  // Fetch real ₹0 street-level OSRM turn-by-turn geometry & ETAs for walk, scooter/bike & drive legs
+  useEffect(() => {
+    let cancelled = false;
+    const fetchLeg = async (
+      from: [number, number],
+      to: [number, number],
+      profile: 'driving' | 'cycling' | 'foot'
+    ): Promise<FreeOsrmRoute | null> => {
+      try {
+        const res = await fetch(
+          `/api/free-live/route?fromLat=${from[0].toFixed(5)}&fromLng=${from[1].toFixed(
+            5
+          )}&toLat=${to[0].toFixed(5)}&toLng=${to[1].toFixed(5)}&profile=${profile}`
+        );
+        if (!res.ok) return null;
+        return (await res.json()) as FreeOsrmRoute;
+      } catch {
+        return null;
+      }
+    };
+
+    const loadAllOsrm = async () => {
+      setOsrmLoading(true);
+      const [walkAccess, scooterLastMile, directDrive, directBike] = await Promise.all([
+        fetchLeg(routeGeometry.originPt, routeGeometry.metroStart, 'foot'),
+        fetchLeg(routeGeometry.metroEnd, routeGeometry.destPt, 'cycling'),
+        fetchLeg(routeGeometry.originPt, routeGeometry.destPt, 'driving'),
+        fetchLeg(routeGeometry.originPt, routeGeometry.destPt, 'cycling'),
+      ]);
+      if (!cancelled) {
+        setOsrmBundle({ walkAccess, scooterLastMile, directDrive, directBike });
+        setOsrmLoading(false);
+      }
+    };
+
+    loadAllOsrm();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    routeGeometry.originPt[0],
+    routeGeometry.originPt[1],
+    routeGeometry.metroStart[0],
+    routeGeometry.metroStart[1],
+    routeGeometry.metroEnd[0],
+    routeGeometry.metroEnd[1],
+    routeGeometry.destPt[0],
+    routeGeometry.destPt[1],
+  ]);
+
+  // Build rich multi-modal itineraries anchored to live IST clock & real OSRM street legs
   const routes: RouteOption[] = useMemo(() => {
     const start = nowTick;
+    const effectiveDistKm = osrmBundle.directDrive?.distanceKm ?? routeGeometry.distKm;
     const baseMetroFare = primaryTicket?.fareSlabs[1]?.smartCardOrNcmcInr ?? 30;
     const scooterAddon = 15;
     const busFare = Math.max(10, Math.round(baseMetroFare * 0.5));
-    const rideshareFare = Math.max(125, Math.round(routeGeometry.distKm * 21));
+    const rideshareFare = Math.max(95, Math.round(effectiveDistKm * 19));
 
-    const walkMin1 = 4;
-    const metroMin = Math.max(10, Math.min(22, Math.round(routeGeometry.distKm * 1.35)));
-    const scooterMin = 6;
+    const walkMin1 = Math.max(2, Math.min(18, osrmBundle.walkAccess?.durationMin ?? 4));
+    const metroSpanKm = haversineKm(
+      routeGeometry.metroStart[0],
+      routeGeometry.metroStart[1],
+      routeGeometry.metroEnd[0],
+      routeGeometry.metroEnd[1]
+    );
+    const metroMin = Math.max(8, Math.min(34, Math.round((metroSpanKm / 34) * 60 + 4)));
+    const scooterMin = Math.max(3, Math.min(18, osrmBundle.scooterLastMile?.durationMin ?? 6));
     const recTotal = walkMin1 + metroMin + scooterMin;
+
+    const walkStreetHint =
+      osrmBundle.walkAccess?.steps?.[0]?.instruction
+        ? `${osrmBundle.walkAccess.steps[0].instruction} (${osrmBundle.walkAccess.distanceKm} km via OSRM streets).`
+        : 'Head northeast via pedestrian skywalk to AFC NCMC entry gates.';
+    const scooterStreetHint =
+      osrmBundle.scooterLastMile?.steps?.[0]?.instruction
+        ? `Unlock dock at Exit B · ${osrmBundle.scooterLastMile.steps[0].instruction} (${osrmBundle.scooterLastMile.distanceKm} km).`
+        : 'Unlock dock #4 at Exit B (14 charged scooters available) · Protected cycle lane.';
+    const driveStreetHint =
+      osrmBundle.directDrive?.steps?.[0]?.instruction
+        ? `${osrmBundle.directDrive.steps[0].instruction} · ${osrmBundle.directDrive.distanceKm} km via live OSRM roads.`
+        : 'Direct pickup at front gate via arterial expressway.';
+    const bikeStreetHint =
+      osrmBundle.directBike?.steps?.[0]?.instruction
+        ? `${osrmBundle.directBike.steps[0].instruction} · ${osrmBundle.directBike.distanceKm} km direct cycle route.`
+        : 'Follow greenway cycle path directly to destination drop-off dock.';
 
     const t0 = formatIstClock(start);
     const t1 = formatIstClock(addMinutes(start, walkMin1));
@@ -366,11 +570,14 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
           endTime: t1,
           fromName: originText,
           toName: `${routeGeometry.boardStationName} (Gate 2)`,
-          instruction: 'Head northeast via pedestrian skywalk to AFC NCMC entry gates.',
+          instruction: walkStreetHint,
           color: '#F8FAFC',
           dashArray: '2 7',
           weight: 3.5,
-          coordinates: [routeGeometry.originPt, routeGeometry.metroStart],
+          coordinates:
+            osrmBundle.walkAccess?.coordinates && osrmBundle.walkAccess.coordinates.length >= 2
+              ? osrmBundle.walkAccess.coordinates
+              : [routeGeometry.originPt, routeGeometry.metroStart],
         },
         {
           id: 'leg-metro-main',
@@ -396,11 +603,15 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
           endTime: t3,
           fromName: `${routeGeometry.alightStationName} Exit B`,
           toName: destText,
-          instruction: 'Unlock dock #4 at Exit B (14 charged scooters available) · Protected cycle lane.',
+          instruction: scooterStreetHint,
           color: '#14B8A6',
           dashArray: '8 8',
           weight: 4,
-          coordinates: interpolatePath(routeGeometry.metroEnd, routeGeometry.destPt, 0.002, -0.002),
+          coordinates:
+            osrmBundle.scooterLastMile?.coordinates &&
+            osrmBundle.scooterLastMile.coordinates.length >= 2
+              ? osrmBundle.scooterLastMile.coordinates
+              : interpolatePath(routeGeometry.metroEnd, routeGeometry.destPt, 0.002, -0.002),
         },
       ],
       transferPoints: [
@@ -489,11 +700,11 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
       ],
     };
 
-    const bikeTotal = recTotal + 4;
+    const bikeTotal = osrmBundle.directBike?.durationMin ?? recTotal + 4;
     const bikeOption: RouteOption = {
       id: 'alt-bike-direct',
       title: 'Bike Share (Direct)',
-      subtitle: 'Zero-Transfer E-Bike / Cycle Lane',
+      subtitle: 'Zero-Transfer E-Bike / Cycle Lane (OSRM Streets)',
       modes: ['all', 'scooter'],
       totalMin: bikeTotal,
       departureWindow: `${t0} – ${formatIstClock(addMinutes(start, bikeTotal))}`,
@@ -501,7 +712,7 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
       transfers: 0,
       ticketLabel: 'Pay-per-minute QR Unlock',
       telemetryLine: '9 e-bikes docked 120m away · Zero emissions',
-      co2SavedKg: Number((routeGeometry.distKm * 0.16).toFixed(1)),
+      co2SavedKg: Number((effectiveDistKm * 0.16).toFixed(1)),
       legs: [
         {
           id: 'bike-direct-leg',
@@ -512,28 +723,31 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
           endTime: formatIstClock(addMinutes(start, bikeTotal)),
           fromName: originText,
           toName: destText,
-          instruction: 'Follow greenway cycle path directly to destination drop-off dock.',
+          instruction: bikeStreetHint,
           color: '#14B8A6',
           dashArray: '8 8',
           weight: 4.5,
-          coordinates: interpolatePath(routeGeometry.originPt, routeGeometry.destPt, 0.006, -0.004),
+          coordinates:
+            osrmBundle.directBike?.coordinates && osrmBundle.directBike.coordinates.length >= 2
+              ? osrmBundle.directBike.coordinates
+              : interpolatePath(routeGeometry.originPt, routeGeometry.destPt, 0.006, -0.004),
         },
       ],
       transferPoints: [],
     };
 
-    const rideTotal = recTotal + 3;
+    const rideTotal = osrmBundle.directDrive?.durationMin ?? recTotal + 3;
     const rideshareOption: RouteOption = {
       id: 'alt-rideshare',
       title: 'Rideshare (Auto / Cab)',
-      subtitle: 'Door-to-Door Uber / Ola / Namma Yatri',
+      subtitle: 'Door-to-Door Uber / Ola / Namma Yatri (OSRM Road ETA)',
       modes: ['all', 'rideshare'],
       totalMin: rideTotal,
       departureWindow: `${formatIstClock(addMinutes(start, 3))} – ${formatIstClock(addMinutes(start, rideTotal + 3))}`,
       fareInr: rideshareFare,
       transfers: 0,
       ticketLabel: 'ONDC Zero-Commission Auto / Cab',
-      telemetryLine: '3 min pickup · Moderate arterial traffic',
+      telemetryLine: `3 min pickup · ${effectiveDistKm} km live street route`,
       co2SavedKg: 0,
       legs: [
         {
@@ -545,10 +759,13 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
           endTime: formatIstClock(addMinutes(start, rideTotal + 3)),
           fromName: originText,
           toName: destText,
-          instruction: 'Direct pickup at front gate via arterial expressway.',
+          instruction: driveStreetHint,
           color: '#818CF8',
           weight: 4.5,
-          coordinates: interpolatePath(routeGeometry.originPt, routeGeometry.destPt, -0.0045, -0.005),
+          coordinates:
+            osrmBundle.directDrive?.coordinates && osrmBundle.directDrive.coordinates.length >= 2
+              ? osrmBundle.directDrive.coordinates
+              : interpolatePath(routeGeometry.originPt, routeGeometry.destPt, -0.0045, -0.005),
         },
       ],
       transferPoints: [],
@@ -669,7 +886,7 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
     return showFerry
       ? [recommended, busOption, bikeOption, rideshareOption, railOption, ferryOption]
       : [recommended, busOption, bikeOption, rideshareOption, railOption, ferryOption];
-  }, [nowTick, primaryTicket, routeGeometry, originText, destText, activeCity.id]);
+  }, [nowTick, primaryTicket, routeGeometry, originText, destText, activeCity.id, osrmBundle]);
 
   const visibleRoutes = useMemo(() => {
     if (activeFilter === 'all') {
@@ -688,7 +905,13 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
     );
   }, [visibleRoutes, selectedRouteId, routes]);
 
-  const driveCompareMin = Math.max(activeRoute.totalMin + 4, Math.round(routeGeometry.distKm * 3.1));
+  const driveCompareMin =
+    osrmBundle.directDrive?.durationMin ??
+    Math.max(activeRoute.totalMin + 4, Math.round(routeGeometry.distKm * 3.1));
+  const displayedDistKm = osrmBundle.directDrive?.distanceKm ?? routeGeometry.distKm;
+  const isLiveOsrmActive =
+    osrmBundle.directDrive?.source === 'osrm-live' ||
+    osrmBundle.walkAccess?.source === 'osrm-live';
 
   // Build Dark Map Polylines & Markers
   const mapPolylines: OpenMapPolyline[] = useMemo(() => {
@@ -808,6 +1031,8 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
     setDestText(originText);
     setSelectedOriginStationId(selectedDestStationId);
     setSelectedDestStationId(selectedOriginStationId);
+    setOriginCoordsOverride(destCoordsOverride);
+    setDestCoordsOverride(originCoordsOverride);
   };
 
   const handleStartNavigation = () => {
@@ -860,23 +1085,51 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                   setShowOriginMenu(true);
                   setShowDestMenu(false);
                 }}
-                onChange={(e) => setOriginText(e.target.value)}
+                onChange={(e) => {
+                  setOriginText(e.target.value);
+                  setOriginCoordsOverride(null);
+                  setShowOriginMenu(true);
+                }}
+                placeholder="Type any Indian landmark, street, or metro station..."
                 aria-label="Origin location"
                 className="w-full min-h-[38px] bg-[#0F172A]/80 border border-slate-700/70 focus:border-sky-500 rounded-lg px-3 text-xs font-medium text-white placeholder:text-slate-500 focus:outline-none"
               />
-              {showOriginMenu && cityStations.length > 0 && (
-                <div className="absolute left-5 right-10 top-full mt-1 z-30 bg-[#0F172A] border border-slate-700 rounded-lg shadow-xl overflow-hidden divide-y divide-slate-800">
+              {showOriginMenu && (
+                <div className="absolute left-5 right-10 top-full mt-1 z-30 bg-[#0F172A] border border-slate-700 rounded-lg shadow-xl overflow-hidden max-h-[260px] overflow-y-auto dark-scroll divide-y divide-slate-800">
                   <button
                     type="button"
                     onClick={() => {
                       setOriginText('Current Location (Home)');
                       setSelectedOriginStationId('home');
+                      setOriginCoordsOverride(null);
                       setShowOriginMenu(false);
                     }}
                     className="w-full px-3 py-2 text-left text-xs text-sky-300 hover:bg-slate-800"
                   >
                     Current Location (Home)
                   </button>
+                  {originSearching && (
+                    <div className="px-3 py-2 text-[11px] font-mono text-slate-400">
+                      Searching OpenStreetMap India...
+                    </div>
+                  )}
+                  {originOsmSuggestions.map((place) => (
+                    <button
+                      key={place.id}
+                      type="button"
+                      onClick={() => {
+                        setOriginText(place.name);
+                        setOriginCoordsOverride([place.lat, place.lng]);
+                        setShowOriginMenu(false);
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-slate-800"
+                    >
+                      <div className="text-xs font-medium text-white truncate">{place.name}</div>
+                      <div className="text-[10px] text-teal-400 truncate">
+                        {place.subtitle} · OSM Live
+                      </div>
+                    </button>
+                  ))}
                   {cityStations.slice(0, 5).map((st) => (
                     <button
                       key={st.id}
@@ -884,6 +1137,7 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                       onClick={() => {
                         setOriginText(st.name);
                         setSelectedOriginStationId(st.id);
+                        setOriginCoordsOverride([st.latitude, st.longitude]);
                         setShowOriginMenu(false);
                       }}
                       className="w-full px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-800 truncate"
@@ -905,12 +1159,39 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                   setShowDestMenu(true);
                   setShowOriginMenu(false);
                 }}
-                onChange={(e) => setDestText(e.target.value)}
+                onChange={(e) => {
+                  setDestText(e.target.value);
+                  setDestCoordsOverride(null);
+                  setShowDestMenu(true);
+                }}
+                placeholder="Type any Indian landmark, airport, office, or station..."
                 aria-label="Destination location"
                 className="w-full min-h-[38px] bg-[#0F172A]/80 border border-slate-700/70 focus:border-purple-400 rounded-lg px-3 text-xs font-medium text-white placeholder:text-slate-500 focus:outline-none"
               />
-              {showDestMenu && cityStations.length > 0 && (
-                <div className="absolute left-5 right-10 top-full mt-1 z-30 bg-[#0F172A] border border-slate-700 rounded-lg shadow-xl overflow-hidden divide-y divide-slate-800">
+              {showDestMenu && (
+                <div className="absolute left-5 right-10 top-full mt-1 z-30 bg-[#0F172A] border border-slate-700 rounded-lg shadow-xl overflow-hidden max-h-[260px] overflow-y-auto dark-scroll divide-y divide-slate-800">
+                  {destSearching && (
+                    <div className="px-3 py-2 text-[11px] font-mono text-slate-400">
+                      Searching OpenStreetMap India...
+                    </div>
+                  )}
+                  {destOsmSuggestions.map((place) => (
+                    <button
+                      key={place.id}
+                      type="button"
+                      onClick={() => {
+                        setDestText(place.name);
+                        setDestCoordsOverride([place.lat, place.lng]);
+                        setShowDestMenu(false);
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-slate-800"
+                    >
+                      <div className="text-xs font-medium text-white truncate">{place.name}</div>
+                      <div className="text-[10px] text-teal-400 truncate">
+                        {place.subtitle} · OSM Live
+                      </div>
+                    </button>
+                  ))}
                   {cityStations.slice(0, 6).map((st) => (
                     <button
                       key={st.id}
@@ -918,6 +1199,7 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                       onClick={() => {
                         setDestText(`Work (${st.name})`);
                         setSelectedDestStationId(st.id);
+                        setDestCoordsOverride([st.latitude, st.longitude]);
                         setShowDestMenu(false);
                       }}
                       className="w-full px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-800 truncate"
@@ -942,14 +1224,14 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
           </div>
 
           {/* Comparative Drive vs Transit Summary */}
-          <div className="flex items-center justify-between text-xs text-slate-400 px-0.5 tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-slate-400 px-0.5 tabular-nums">
             <span>
               <span className="text-slate-300 font-medium">{driveCompareMin} min drive</span>
               <span className="mx-1.5 text-slate-600">/</span>
               <span className="text-teal-300 font-semibold">{activeRoute.totalMin} min transit</span>
             </span>
             <span className="font-mono text-[11px] text-slate-400">
-              {routeGeometry.distKm} km · Save {activeRoute.co2SavedKg} kg CO₂
+              {displayedDistKm} km · {osrmLoading ? 'Routing streets...' : isLiveOsrmActive ? 'OSRM Live Streets' : `Save ${activeRoute.co2SavedKg} kg CO₂`}
             </span>
           </div>
         </div>
@@ -1230,9 +1512,11 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
               onClick={() => setTrackerExpanded((v) => !v)}
               className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-slate-100 hover:bg-slate-800/50 transition-colors"
             >
-              <span className="inline-flex items-center gap-2">
-                <Layers className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
-                <span>Live Vehicle Tracker</span>
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <Layers className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  Live Vehicle Tracker{gtfsRtLiveCount > 0 ? ` · OTD GPS (${gtfsRtLiveCount})` : ''}
+                </span>
               </span>
               {trackerExpanded ? (
                 <ChevronUp className="w-4 h-4 text-slate-400" aria-hidden="true" />

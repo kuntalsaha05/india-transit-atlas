@@ -13,6 +13,10 @@ import {
   resolveTrainStops,
 } from './src/data/indianRailwaysCatalog';
 import { createUnifiedTransitRouter } from './src/server/unifiedTransitGateway';
+import {
+  createFreeOpenTransitRouter,
+  fetchDelhiOtdGtfsRtVehicles,
+} from './src/server/freeOpenTransitRouter';
 
 dotenv.config();
 
@@ -557,6 +561,9 @@ async function createApp() {
   // Unified In-App Transit & Railways Control API (ONDC/Beckn QR, Rail Availability, PNR, Booking & Cancel)
   app.use('/api/unified', createUnifiedTransitRouter());
 
+  // ₹0 Free Open Transit Live API (Photon OSM All-India Geocoder, OSRM Street Router, GTFS-RT Protobuf Decoder)
+  app.use('/api/free-live', createFreeOpenTransitRouter());
+
   app.get('/api/network-status/alerts', (_req, res) => {
     res.json({
       alerts: KNOWN_NETWORK_ALERTS,
@@ -564,11 +571,42 @@ async function createApp() {
     });
   });
 
-  app.get('/api/live-transit', (req, res) => {
+  app.get('/api/live-transit', async (req, res) => {
     const cityId = typeof req.query.cityId === 'string' && req.query.cityId !== 'all' ? req.query.cityId : undefined;
     const vehicles = computeLiveVehiclesForCity(cityId);
+    let gtfsRtLiveCount = 0;
+
+    // Automatically blend real live Delhi OTD GTFS-RT buses when the free key is configured
+    if (!cityId || cityId === 'delhi') {
+      const gtfs = await fetchDelhiOtdGtfsRtVehicles();
+      if (gtfs.live && gtfs.vehicles.length > 0) {
+        gtfsRtLiveCount = gtfs.vehicles.length;
+        for (const bv of gtfs.vehicles.slice(0, 24)) {
+          vehicles.push({
+            id: `otd-${bv.id}`,
+            cityId: 'delhi',
+            systemId: 'sys-delhi-dtc',
+            systemName: 'Delhi DTC / Cluster (Live OTD GTFS-RT)',
+            mode: 'bus',
+            routeLabel: `Bus ${bv.routeId}`,
+            lineColor: '#F59E0B',
+            headsign: `Live GPS · ${bv.vehicleLabel}`,
+            lat: bv.lat,
+            lng: bv.lng,
+            nextStopName: 'Live Delhi OTD GPS',
+            etaNextStopMin: 2,
+            headwayMin: 8,
+            occupancy: 'Moderate',
+            speedKmh: bv.speedKmh,
+            statusText: `Live OTD GPS · ${bv.speedKmh} km/h`,
+          });
+        }
+      }
+    }
+
     res.json({
       vehicles,
+      gtfsRtLiveCount,
       timestampIst: new Date().toLocaleTimeString('en-IN', {
         timeZone: 'Asia/Kolkata',
         hour: '2-digit',

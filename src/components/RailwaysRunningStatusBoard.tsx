@@ -812,7 +812,7 @@ export const RailwaysRunningStatusBoard: React.FC<RailwaysRunningStatusBoardProp
               </div>
               <h3 className="text-base font-bold text-white">10-Digit PNR &amp; Chart Status</h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Check live berth, coach, and chart status right inside TransitGo for any ticket booked in-app or via configured live rail partner APIs.
+                Check berth, coach, and chart status right inside TransitGo for any ticket booked in-app (zero extra keys needed), or open the official Indian Railways PNR portal below.
               </p>
             </div>
 

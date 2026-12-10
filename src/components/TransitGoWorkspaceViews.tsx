@@ -955,10 +955,23 @@ interface SettingsWorkspaceProps {
   onSelectCity: (cityId: string) => void;
 }
 
+interface FreeLiveStackStatus {
+  costInr: number;
+  generatedAtIst: string;
+  services: {
+    id: string;
+    name: string;
+    active: boolean;
+    requiresKey: boolean;
+    statusLabel: string;
+  }[];
+}
+
 export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCity }) => {
   const { lang, setLang, languages } = useLanguage();
   const [showRegistry, setShowRegistry] = useState(false);
   const [gatewayStatus, setGatewayStatus] = useState<GatewayStatusResponse | null>(null);
+  const [freeLiveStatus, setFreeLiveStatus] = useState<FreeLiveStackStatus | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -970,6 +983,16 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
       .catch(() => {
         // non-blocking
       });
+
+    fetch('/api/free-live/status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: FreeLiveStackStatus | null) => {
+        if (!cancelled && body) setFreeLiveStatus(body);
+      })
+      .catch(() => {
+        // non-blocking
+      });
+
     return () => {
       cancelled = true;
     };
@@ -978,26 +1001,64 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
   return (
     <div className="min-h-screen bg-[#0B1120] text-slate-100 pb-20 lg:pb-12">
       <WorkspaceHeader
-        kicker="Commuter Preferences · Unified API Gateway · Open Research Data"
+        kicker="Commuter Preferences · ₹0 Open Live Stack · Unified API Gateway"
         title="Settings & Unified API Gateway"
-        subtitle="Configure regional Indian display language, inspect connected server-side transit & rail API adapters, install the offline PWA, and export GeoJSON / CSV datasets."
+        subtitle="Configure regional Indian display language, inspect ₹0 open transit services & connected server-side adapters, install the offline PWA, and export GeoJSON / CSV datasets."
         icon={Settings}
       />
 
       <div className="p-4 sm:p-6 max-w-5xl space-y-5">
-        {/* Read-Only Unified Transit & Railways API Gateway Panel */}
+        {/* Read-Only ₹0 Free Open Transit Live Stack */}
+        <div className="bg-[#111827] border border-teal-500/35 rounded-xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-mono uppercase text-teal-400">
+                <Globe className="w-4 h-4" aria-hidden="true" />
+                <span>₹0 Free Zero-Key Open Transit Stack</span>
+              </div>
+              <h2 className="text-base font-bold text-white mt-1">
+                100% Free Live Maps, Geocoding &amp; Street Routing — Zero Extra Keys
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Every core feature works completely free out of the box with no third-party API keys required (only the built-in Gemini key is used for live 5-digit train &amp; 2026 fare web grounding).
+              </p>
+            </div>
+            {freeLiveStatus && (
+              <span className="text-xs font-mono text-teal-300 tabular-nums">
+                ₹0 / mo · No Extra Keys · {freeLiveStatus.generatedAtIst} IST
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {(freeLiveStatus?.services ?? []).map((svc) => (
+              <div
+                key={svc.id}
+                className="bg-[#0B1120] border border-slate-800 rounded-lg p-3.5 space-y-1.5"
+              >
+                <div className="text-xs font-semibold text-white">{svc.name}</div>
+                <div className="text-[11px] font-mono text-teal-400">{svc.statusLabel}</div>
+                <div className="text-[10px] font-mono text-slate-500">
+                  Zero-key open service · Active out of the box
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Read-Only Built-In Ticketing & Rail Control Engine + Future Milestone Note */}
         <div className="bg-[#111827] border border-slate-800 rounded-xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2 text-xs font-mono uppercase text-sky-400">
                 <Server className="w-4 h-4" aria-hidden="true" />
-                <span>Unified Transit &amp; Rail Control API (/api/unified/*)</span>
+                <span>Built-In Unified Transit &amp; Rail Control Engine</span>
               </div>
               <h2 className="text-base font-bold text-white mt-1">
-                In-App Provider Connectivity Overview
+                Active In-App Engines (Only Built-In Gemini Key Used)
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                All ticketing, PNR status, seat availability, and cancellation calls execute through the server-side gateway so riders stay inside TransitGo. Optional live partner keys are managed exclusively via server environment variables.
+                Ticketing, seat availability, PNR tracking, and cancellations run natively inside TransitGo with zero paid keys. Direct B2B operator API keys are planned as a future milestone.
               </p>
             </div>
             {gatewayStatus && (
@@ -1008,30 +1069,26 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {(gatewayStatus?.providers ?? []).map((provider) => {
-              const isLive = provider.mode === 'live-partner';
-              return (
-                <div
-                  key={provider.id}
-                  className="bg-[#0B1120] border border-slate-800 rounded-lg p-3.5 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-white">{provider.name}</span>
-                  </div>
-                  <div className="text-[11px] font-mono">
-                    <span className={isLive ? 'text-teal-400' : 'text-sky-300'}>
-                      {provider.statusLabel}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-slate-400">
-                    {provider.capabilities.join(' · ')}
-                  </div>
-                  <div className="text-[10px] font-mono text-slate-500">
-                    Server Env: {provider.envVarsRequiredForLive.join(', ')}
-                  </div>
+            {(gatewayStatus?.providers ?? []).map((provider) => (
+              <div
+                key={provider.id}
+                className="bg-[#0B1120] border border-slate-800 rounded-lg p-3.5 space-y-2"
+              >
+                <div className="text-xs font-semibold text-white">{provider.name}</div>
+                <div className="text-[11px] font-mono text-teal-400">
+                  {provider.statusLabel}
                 </div>
-              );
-            })}
+                <div className="text-[11px] text-slate-400">
+                  {provider.capabilities.join(' · ')}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <span>
+              <strong className="text-slate-200">Future Milestone:</strong> Direct B2B operator API keys (IRCTC PSP, ONDC Production BAP, and Regional GTFS-RT Feeds) will plug straight into the existing adapters when ready.
+            </span>
           </div>
         </div>
 
