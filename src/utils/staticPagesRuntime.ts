@@ -1675,10 +1675,23 @@ export function installStaticPagesApiFallback(): void {
   }
   installed = true;
 
-  const origFetch = window.fetch.bind(window);
   const isStaticPagesBuild = import.meta.env.VITE_STATIC_PAGES === 'true';
+  const isGitHubPagesHost =
+    typeof window.location?.hostname === 'string' &&
+    window.location.hostname.endsWith('.github.io');
 
-  window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  // When served by the Express backend (AI Studio dev/preview, Cloud Run, localhost),
+  // /api/* routes are handled natively on the server—never mutate window.fetch.
+  if (!isStaticPagesBuild && !isGitHubPagesHost) {
+    return;
+  }
+
+  const origFetch = window.fetch.bind(window);
+
+  const wrappedFetch: typeof window.fetch = async (
+    input: RequestInfo | URL,
+    init?: RequestInit
+  ): Promise<Response> => {
     const rawUrl =
       typeof input === 'string'
         ? input
@@ -1707,27 +1720,21 @@ export function installStaticPagesApiFallback(): void {
       (input instanceof Request ? input.method : 'GET')
     ).toUpperCase();
 
-    // On GitHub Pages static builds, serve /api/* directly in-browser with zero 404 console noise
-    if (isStaticPagesBuild) {
-      const body = method === 'POST' || method === 'PUT' ? await parseRequestBody(input, init) : {};
-      return handleStaticApiRequest(apiPath, parsedUrl.searchParams, method, body, origFetch);
-    }
-
-    // On Node / AI Studio dev server, always hit Express first and only fall back if no backend exists
-    try {
-      const serverRes = await origFetch(input, init);
-      const contentType = serverRes.headers.get('content-type') || '';
-      if (serverRes.status !== 404 && contentType.includes('application/json')) {
-        return serverRes;
-      }
-      if (serverRes.status !== 404) {
-        return serverRes;
-      }
-      const body = method === 'POST' || method === 'PUT' ? await parseRequestBody(input, init) : {};
-      return handleStaticApiRequest(apiPath, parsedUrl.searchParams, method, body, origFetch);
-    } catch {
-      const body = method === 'POST' || method === 'PUT' ? await parseRequestBody(input, init) : {};
-      return handleStaticApiRequest(apiPath, parsedUrl.searchParams, method, body, origFetch);
-    }
+    const body = method === 'POST' || method === 'PUT' ? await parseRequestBody(input, init) : {};
+    return handleStaticApiRequest(apiPath, parsedUrl.searchParams, method, body, origFetch);
   };
+
+  try {
+    const desc = Object.getOwnPropertyDescriptor(window, 'fetch');
+    if (desc && !desc.configurable && !desc.writable && !desc.set) {
+      return;
+    }
+    Object.defineProperty(window, 'fetch', {
+      value: wrappedFetch,
+      configurable: true,
+      writable: true,
+    });
+  } catch {
+    // Gracefully skip if the host environment freezes window.fetch
+  }
 }
