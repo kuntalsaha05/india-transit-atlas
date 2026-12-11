@@ -33,6 +33,7 @@ import {
   UnifiedIssuedTicket,
   hashQrSeed,
 } from '../types/unifiedGateway';
+import { isStaticPagesDeployment } from '../utils/staticPagesRuntime';
 import { AnalyticsTechExpansionView } from './AnalyticsTechExpansionView';
 import { CitiesDirectoryView } from './CitiesDirectoryView';
 import { CommuterVaultBar } from './CommuterVaultBar';
@@ -606,9 +607,9 @@ export const DisruptionsWorkspace: React.FC<DisruptionsWorkspaceProps> = ({
 }) => (
   <div className="min-h-screen bg-[#F8F7F4] text-[#141821] pb-20 lg:pb-12">
     <WorkspaceHeader
-      kicker="Live Service Monitoring & 2026 Advisories"
+      kicker="Sample Service Advisories & IST Vehicle Projections"
       title="Disruptions & Alerts"
-      subtitle="Track mega blocks, engineering diversions, real-time vehicle positions, and run live 2026 web-grounded fare & corridor verification."
+      subtitle="Review sample engineering & operational advisories, IST timetable vehicle projections on OpenStreetMap, and official agency links across Indian transit networks."
       icon={AlertTriangle}
     />
     <div className="py-6">
@@ -657,7 +658,7 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
   onOpenBooking,
   onPlanToPlace,
 }) => {
-  const { cities, stations } = useTransitData();
+  const { cities, stations, systems } = useTransitData();
   const [subTab, setSubTab] = useState<'pinned' | 'planner' | 'cities' | 'analytics'>(
     selectedCityId ? 'cities' : 'pinned'
   );
@@ -861,13 +862,14 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
 
                     <button
                       type="button"
-                      onClick={() =>
-                        onPlanToPlace(
-                          place.cityId,
-                          'Current Location (Home)',
-                          `${place.label} (${place.address})`
-                        )
-                      }
+                      onClick={() => {
+                        const defaultOrigin =
+                          cityStations[0]?.name &&
+                          !place.address.toLowerCase().includes(cityStations[0].name.toLowerCase())
+                            ? cityStations[0].name
+                            : cityStations[1]?.name || `${shortCity} Central`;
+                        onPlanToPlace(place.cityId, defaultOrigin, place.address || place.label);
+                      }}
                       className="w-full min-h-[38px] px-3 py-2 rounded-md bg-[#F8F7F4] hover:bg-[#1D4ED8] text-[#141821] hover:text-white border border-[#E2E0DA] hover:border-[#1D4ED8] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <Navigation className="w-3.5 h-3.5" aria-hidden="true" />
@@ -876,6 +878,116 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
                   </div>
                 );
               })}
+            </div>
+
+            {/* Major Interchange Stations in Active City */}
+            {cityStations.length > 0 && (
+              <div className="bg-white border border-[#E2E0DA] rounded-lg p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-[#1D4ED8]">
+                      1-Tap Station Routing · {shortCity}
+                    </div>
+                    <h3 className="text-base font-serif font-semibold text-[#141821]">
+                      Major Interchange Hubs in {shortCity}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenMapCity(activeCity.id)}
+                    className="text-xs font-semibold text-[#1D4ED8] hover:underline"
+                  >
+                    Inspect on Map →
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {cityStations.map((st, idx) => {
+                    const originStation =
+                      cityStations[(idx + 1) % cityStations.length]?.name || `${shortCity} Central`;
+                    return (
+                      <div
+                        key={st.id}
+                        className="p-3.5 rounded-lg bg-[#F8F7F4] border border-[#E2E0DA] flex flex-col justify-between gap-3"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[#141821]">{st.name}</span>
+                            {st.isInterchange && (
+                              <span className="text-[10px] font-mono text-[#0F766E] shrink-0">
+                                Interchange
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-[#525866] mt-1 line-clamp-2">
+                            {st.interchangeModes.join(' · ')}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onPlanToPlace(activeCity.id, originStation, st.name)}
+                          className="w-full py-1.5 px-2.5 rounded bg-white hover:bg-[#1D4ED8] text-[#141821] hover:text-white border border-[#E2E0DA] hover:border-[#1D4ED8] text-[11px] font-medium transition-colors text-center"
+                        >
+                          Route from {originStation} →
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* All 15 Indexed Indian Transit Cities Quick Switcher */}
+            <div className="bg-white border border-[#E2E0DA] rounded-lg p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-[11px] font-mono uppercase tracking-wider text-[#525866]">
+                    National Network Coverage
+                  </div>
+                  <h3 className="text-base font-serif font-semibold text-[#141821]">
+                    Switch Active Transit City ({cities.length} Cities)
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSubTab('cities')}
+                  className="text-xs font-semibold text-[#1D4ED8] hover:underline"
+                >
+                  Open Full 15-City Directory →
+                </button>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                {cities.map((c) => {
+                  const isCurrent = c.id === activeCity.id;
+                  const citySys = systems.filter(
+                    (s) =>
+                      s.cityId === c.id &&
+                      (s.status === 'Operational' || s.status === 'Partially Operational')
+                  );
+                  const opKm = citySys.reduce((acc, s) => acc + s.operationalLengthKm, 0);
+                  const hasSuburban = citySys.some(
+                    (s) => s.modeId === 'suburban-rail' && s.operationalLengthKm > 0
+                  );
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => onChangeCity(c.id)}
+                      className={`p-2.5 rounded-md border text-left transition-colors ${
+                        isCurrent
+                          ? 'bg-[#EFF6FF] border-[#1D4ED8]'
+                          : 'bg-[#F8F7F4] border-[#E2E0DA] hover:border-[#141821]'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold text-[#141821] truncate">{c.name}</div>
+                      <div className="text-[10px] font-mono text-[#525866] mt-0.5 tabular-nums">
+                        {opKm > 0 ? `${opKm.toFixed(1)} km` : 'Urban Bus'}
+                        {hasSuburban ? ' (incl. sub.)' : ''}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         ) : (
@@ -971,6 +1083,7 @@ interface FreeLiveStackStatus {
 
 export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCity }) => {
   const { lang, setLang, languages } = useLanguage();
+  const isStaticMode = isStaticPagesDeployment();
   const [showRegistry, setShowRegistry] = useState(false);
   const [gatewayStatus, setGatewayStatus] = useState<GatewayStatusResponse | null>(null);
   const [freeLiveStatus, setFreeLiveStatus] = useState<FreeLiveStackStatus | null>(null);
@@ -1003,9 +1116,17 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
   return (
     <div className="min-h-screen bg-[#F8F7F4] text-[#141821] pb-20 lg:pb-12">
       <WorkspaceHeader
-        kicker="Commuter Preferences · ₹0 Open Live Stack · Unified API Gateway"
-        title="Settings & Unified API Gateway"
-        subtitle="Configure regional Indian display language, inspect ₹0 open transit services & connected server-side adapters, install the offline PWA, and export GeoJSON / CSV datasets."
+        kicker={
+          isStaticMode
+            ? 'Commuter Preferences · Static Zero-Key Build · Offline Datasets'
+            : 'Commuter Preferences · ₹0 Open Live Stack · Unified API Gateway'
+        }
+        title="Settings & Transit Engine Status"
+        subtitle={
+          isStaticMode
+            ? 'Configure regional Indian display language, inspect the static client-side engines (zero embedded API keys), install the offline PWA, and export GeoJSON / CSV datasets.'
+            : 'Configure regional Indian display language, inspect ₹0 open transit services & connected adapters, install the offline PWA, and export GeoJSON / CSV datasets.'
+        }
         icon={Settings}
       />
 
@@ -1019,15 +1140,17 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
                 <span>₹0 Free Zero-Key Open Transit Stack</span>
               </div>
               <h2 className="text-base font-serif font-semibold text-[#141821] mt-1">
-                100% Free Live Maps, Geocoding &amp; Street Routing — Zero Extra Keys
+                100% Free Maps, Geocoding &amp; Street Routing — Zero API Keys
               </h2>
               <p className="text-xs text-[#525866] mt-0.5">
-                Every core feature works completely free out of the box with no third-party API keys required (only the built-in Gemini key is used for live 5-digit train &amp; 2026 fare web grounding).
+                {isStaticMode
+                  ? 'This static GitHub Pages build runs 100% client-side in your browser with curated 2026 reference datasets and zero embedded API keys. OpenStreetMap tiles, Photon geocoding, and OSRM street geometry work directly without keys.'
+                  : 'Every core mapping, geocoding, and street-routing feature works completely free out of the box using open OpenStreetMap, Photon, and OSRM services with no third-party API keys required.'}
               </p>
             </div>
             {freeLiveStatus && (
               <span className="text-xs font-mono font-medium text-[#0F766E] tabular-nums">
-                ₹0 / mo · No Extra Keys · {freeLiveStatus.generatedAtIst} IST
+                ₹0 / mo · Zero Keys · {freeLiveStatus.generatedAtIst} IST
               </span>
             )}
           </div>
@@ -1056,13 +1179,21 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({ onSelectCi
             <div>
               <div className="flex items-center gap-2 text-xs font-mono uppercase text-[#1D4ED8]">
                 <Server className="w-4 h-4" aria-hidden="true" />
-                <span>Built-In Unified Transit &amp; Rail Control Engine</span>
+                <span>
+                  {isStaticMode
+                    ? 'Static Client-Side Reference & Simulation Engine'
+                    : 'Built-In Unified Transit & Rail Control Engine'}
+                </span>
               </div>
               <h2 className="text-base font-serif font-semibold text-[#141821] mt-1">
-                Active In-App Engines (Only Built-In Gemini Key Used)
+                {isStaticMode
+                  ? 'Fully Static Offline Mode (No Live AI or API Keys Embedded)'
+                  : 'Active In-App Transit & Rail Engines'}
               </h2>
               <p className="text-xs text-[#525866] mt-0.5">
-                Ticketing, seat availability, PNR tracking, and cancellations run natively inside TransitGo with zero paid keys. Direct B2B operator API keys are planned as a future milestone.
+                {isStaticMode
+                  ? 'Schedules, 103-train directory lookups, sample advisories, and local QR/PNR ticket vault run offline in browser storage using curated 2026 reference data — no server backend or AI API key is bundled.'
+                  : 'Ticketing, seat availability, PNR tracking, and cancellations run natively inside TransitGo with zero paid keys. Direct B2B operator API keys are planned as a future milestone.'}
               </p>
             </div>
             {gatewayStatus && (

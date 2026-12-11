@@ -100,15 +100,28 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
 
   // City aggregate metrics
   const cityMetrics = useMemo(() => {
-    const map = new Map<string, { operationalKm: number; ucKm: number; systemCount: number; hasMode: boolean }>();
+    const map = new Map<
+      string,
+      { operationalKm: number; ucKm: number; systemCount: number; hasMode: boolean; includesSuburban: boolean }
+    >();
     for (const city of cities) {
       const citySystems = systems.filter((s) => s.cityId === city.id);
       const matching = modeFilter === 'all' ? citySystems : citySystems.filter((s) => s.modeId === modeFilter);
-      const operationalKm = matching
-        .filter((s) => s.status === 'Operational' || s.status === 'Partially Operational')
-        .reduce((acc, s) => acc + s.operationalLengthKm, 0);
+      const opMatching = matching.filter(
+        (s) => s.status === 'Operational' || s.status === 'Partially Operational'
+      );
+      const operationalKm = opMatching.reduce((acc, s) => acc + s.operationalLengthKm, 0);
       const ucKm = matching.reduce((acc, s) => acc + s.underConstructionKm, 0);
-      map.set(city.id, { operationalKm, ucKm, systemCount: matching.length, hasMode: matching.length > 0 });
+      const includesSuburban = opMatching.some(
+        (s) => s.modeId === 'suburban-rail' && s.operationalLengthKm > 0
+      );
+      map.set(city.id, {
+        operationalKm,
+        ucKm,
+        systemCount: matching.length,
+        hasMode: matching.length > 0,
+        includesSuburban,
+      });
     }
     return map;
   }, [cities, systems, modeFilter]);
@@ -706,9 +719,16 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
                         <div className="text-sm font-semibold text-[#141821]">{c.name}</div>
                         <div className="text-xs text-[#525866]">{c.state} · {m?.systemCount ?? 0} systems</div>
                       </div>
-                      <span className="text-xs font-mono tabular-nums text-[#141821]">
-                        {m && m.operationalKm > 0 ? `${m.operationalKm.toFixed(1)} km` : 'Bus'}
-                      </span>
+                      <div className="text-right shrink-0">
+                        <span className="text-xs font-mono tabular-nums text-[#141821] block">
+                          {m && m.operationalKm > 0 ? `${m.operationalKm.toFixed(1)} km` : 'Bus'}
+                        </span>
+                        {m?.includesSuburban && (
+                          <span className="text-[10px] font-mono text-[#525866] block">
+                            incl. suburban rail
+                          </span>
+                        )}
+                      </div>
                     </button>
                   );
                 })}

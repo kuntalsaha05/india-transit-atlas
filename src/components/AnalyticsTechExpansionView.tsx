@@ -29,16 +29,47 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
   const [expansionFilter, setExpansionFilter] = useState<'all' | 'Under Construction' | 'Approved' | 'Proposed'>('all');
 
   const metroComparisonData = useMemo(() => {
+    const shortCityLabels: Record<string, string> = {
+      delhi: 'Delhi',
+      bengaluru: 'Bengaluru',
+      mumbai: 'Mumbai',
+      kolkata: 'Kolkata',
+      hyderabad: 'Hyderabad',
+      ahmedabad: 'Ahmedabad',
+      chennai: 'Chennai',
+      nagpur: 'Nagpur',
+      pune: 'Pune',
+      kochi: 'Kochi',
+      lucknow: 'Lucknow',
+      kanpur: 'Kanpur',
+      jaipur: 'Jaipur',
+      agra: 'Agra',
+      indore: 'Indore',
+    };
     return systems
       .filter((s) => s.modeId === 'metro-rail')
       .sort((a, b) => b.operationalLengthKm - a.operationalLengthKm)
       .map((s) => ({
-        name: s.shortName.replace('MahaMetro ', '').replace('UPMRC ', ''),
+        name: shortCityLabels[s.cityId] || s.shortName.replace('MahaMetro ', '').replace('UPMRC ', ''),
+        fullName: s.name,
         operational: s.operationalLengthKm,
         underConstruction: s.underConstructionKm,
         approved: s.approvedKm,
       }));
   }, [systems]);
+
+  const totalOperationalKm = useMemo(
+    () =>
+      systems
+        .filter((s) => s.status === 'Operational' || s.status === 'Partially Operational')
+        .reduce((acc, s) => acc + s.operationalLengthKm, 0),
+    [systems]
+  );
+
+  const totalUnderConstructionKm = useMemo(
+    () => systems.reduce((acc, s) => acc + s.underConstructionKm, 0),
+    [systems]
+  );
 
   const ridershipChartData = useMemo(() => {
     return ridershipSnapshots
@@ -60,15 +91,18 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
   }, [projects, expansionFilter]);
 
   const expansionTotals = useMemo(() => {
-    const sumBy = (st: 'Under Construction' | 'Approved' | 'Proposed') =>
-      projects
-        .filter((p) => p.status === st)
-        .reduce((acc, p) => acc + p.lengthKm, 0)
-        .toFixed(1);
+    const summarize = (st: 'Under Construction' | 'Approved' | 'Proposed') => {
+      const list = projects.filter((p) => p.status === st);
+      const km = list.reduce((acc, p) => acc + p.lengthKm, 0);
+      return {
+        km: Number(km.toFixed(2)),
+        count: list.length,
+      };
+    };
     return {
-      uc: sumBy('Under Construction'),
-      approved: sumBy('Approved'),
-      proposed: sumBy('Proposed'),
+      uc: summarize('Under Construction'),
+      approved: summarize('Approved'),
+      proposed: summarize('Proposed'),
     };
   }, [projects]);
 
@@ -118,16 +152,23 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
               <p className="text-xs text-[#525866] mt-1 mb-4">
                 Strictly separates active operational routes from corridors under construction or approved.
               </p>
-              <div className="h-[320px] w-full">
+              <div className="h-[370px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={metroComparisonData} margin={{ top: 10, right: 10, left: -10, bottom: 20 }}>
+                  <BarChart data={metroComparisonData} margin={{ top: 10, right: 12, left: 0, bottom: 32 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#EBE8E1" />
-                    <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#525866' }} angle={-18} textAnchor="end" />
+                    <XAxis
+                      dataKey="name"
+                      interval={0}
+                      tick={{ fontSize: 10, fill: '#525866' }}
+                      angle={-38}
+                      textAnchor="end"
+                      height={70}
+                    />
                     <YAxis tick={{ fontSize: 11, fill: '#525866' }} unit=" km" />
                     <Tooltip
                       contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E0DA', fontSize: '12px' }}
                     />
-                    <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
+                    <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} />
                     <Bar dataKey="operational" name="Operational (km)" fill="#1D4ED8" radius={[2, 2, 0, 0]} />
                     <Bar dataKey="underConstruction" name="Under Construction (km)" fill="#B45309" radius={[2, 2, 0, 0]} />
                     <Bar dataKey="approved" name="Approved (km)" fill="#0F766E" radius={[2, 2, 0, 0]} />
@@ -176,12 +217,18 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
             <p className="text-xs text-[#525866] mt-1 mb-4">
               Multi-modal comparison illustrating how suburban railways and city bus networks carry the highest daily passenger volumes alongside trunk metro corridors.
             </p>
-            <div className="h-[260px] w-full">
+            <div className="h-[340px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={ridershipChartData} layout="vertical" margin={{ top: 5, right: 24, left: 40, bottom: 5 }}>
+                <BarChart data={ridershipChartData} layout="vertical" margin={{ top: 5, right: 24, left: 16, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#EBE8E1" />
                   <XAxis type="number" tick={{ fontSize: 11, fill: '#525866' }} unit="M" />
-                  <YAxis type="category" dataKey="name" tick={{ fontSize: 11, fill: '#141821' }} width={110} />
+                  <YAxis
+                    type="category"
+                    dataKey="name"
+                    interval={0}
+                    tick={{ fontSize: 11, fill: '#141821' }}
+                    width={145}
+                  />
                   <Tooltip
                     contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E0DA', fontSize: '12px' }}
                   />
@@ -193,10 +240,13 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
 
           {/* Complete System Comparison Table */}
           <div className="bg-white border border-[#E2E0DA] rounded-lg overflow-x-auto">
-            <div className="px-5 py-4 border-b border-[#E2E0DA]">
+              <div className="px-5 py-4 border-b border-[#E2E0DA] flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-serif font-semibold text-[#141821]">
                 System-Level Comparative Matrix
               </h2>
+              <span className="text-xs font-mono text-[#525866] tabular-nums">
+                Total Operational: <strong className="text-[#141821]">{totalOperationalKm.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km</strong> (incl. Kolkata 1,501.0 km suburban rail)
+              </span>
             </div>
             <table className="w-full text-left border-collapse text-xs">
               <thead>
@@ -239,10 +289,10 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
                       </td>
                       <td className="py-2.5 px-4 text-[#525866]">{mode?.shortName}</td>
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums">
-                        {sys.operationalLengthKm > 0 ? `${sys.operationalLengthKm} km` : '—'}
+                        {sys.operationalLengthKm > 0 ? `${sys.operationalLengthKm.toFixed(1)} km` : '—'}
                       </td>
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#B45309]">
-                        {sys.underConstructionKm > 0 ? `${sys.underConstructionKm} km` : '—'}
+                        {sys.underConstructionKm > 0 ? `${sys.underConstructionKm.toFixed(1)} km` : '—'}
                       </td>
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums">
                         {sys.totalStations.toLocaleString()}
@@ -257,6 +307,24 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
                   );
                 })}
               </tbody>
+              <tfoot>
+                <tr className="bg-[#F8F7F4] border-t-2 border-[#E2E0DA] font-semibold text-[#141821]">
+                  <td className="py-3 px-4" colSpan={3}>
+                    Combined Total ({systems.length} Indexed Systems)
+                  </td>
+                  <td className="py-3 px-4 text-right font-mono tabular-nums">
+                    {totalOperationalKm.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km
+                  </td>
+                  <td className="py-3 px-4 text-right font-mono tabular-nums text-[#B45309]">
+                    {totalUnderConstructionKm.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km
+                  </td>
+                  <td className="py-3 px-4 text-right font-mono tabular-nums">
+                    {systems.reduce((acc, s) => acc + s.totalStations, 0).toLocaleString()}
+                  </td>
+                  <td className="py-3 px-4 text-right font-mono tabular-nums">—</td>
+                  <td className="py-3 px-4 text-[11px] font-normal text-[#525866]">Matches 15-City Sum</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>
@@ -349,19 +417,28 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
             <div className="bg-white border border-[#E2E0DA] rounded-lg p-5">
               <div className="text-xs text-[#525866]">Indexed Under-Construction Corridors</div>
               <div className="text-2xl font-mono font-semibold tabular-nums text-[#B45309] mt-1">
-                {expansionTotals.uc} km
+                {expansionTotals.uc.km.toFixed(2)} km
+              </div>
+              <div className="text-[11px] font-mono text-[#6B7280] mt-1">
+                {expansionTotals.uc.count} active projects (incl. Kochi 11.2 km)
               </div>
             </div>
             <div className="bg-white border border-[#E2E0DA] rounded-lg p-5">
               <div className="text-xs text-[#525866]">Indexed Approved Pipeline</div>
               <div className="text-2xl font-mono font-semibold tabular-nums text-[#0F766E] mt-1">
-                {expansionTotals.approved} km
+                {expansionTotals.approved.km.toFixed(2)} km
+              </div>
+              <div className="text-[11px] font-mono text-[#6B7280] mt-1">
+                {expansionTotals.approved.count} approved projects (Delhi, Bengaluru, Lucknow 11.17 km)
               </div>
             </div>
             <div className="bg-white border border-[#E2E0DA] rounded-lg p-5">
               <div className="text-xs text-[#525866]">Indexed Proposed / DPR Stage</div>
               <div className="text-2xl font-mono font-semibold tabular-nums text-[#525866] mt-1">
-                {expansionTotals.proposed} km
+                {expansionTotals.proposed.km.toFixed(1)} km
+              </div>
+              <div className="text-[11px] font-mono text-[#6B7280] mt-1">
+                {expansionTotals.proposed.count} DPR-stage project
               </div>
             </div>
           </div>

@@ -43,7 +43,7 @@ interface StoredRegistryState {
   sources: SourceRecord[];
 }
 
-const STORAGE_KEY = 'india_transit_atlas_registry_v2';
+const STORAGE_KEY = 'india_transit_atlas_registry_v3';
 
 interface TransitDataContextValue {
   modes: TransitModeInfo[];
@@ -170,7 +170,7 @@ export const TransitDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
       citiesCovered: registry.cities.length,
       verifiedStationsCount,
       verifiedLinesCount: registry.lines.length,
-      dataAsOf: '15 Nov 2026',
+      dataAsOf: '2026 Reference',
     };
   }, [registry]);
 

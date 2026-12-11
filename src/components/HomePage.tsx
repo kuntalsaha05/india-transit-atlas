@@ -907,9 +907,9 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
             <div className="h-[290px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={topMetroChartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                <BarChart data={topMetroChartData} margin={{ top: 8, right: 8, left: -12, bottom: 20 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#EBE8E1" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#525866' }} />
+                  <XAxis dataKey="name" interval={0} angle={-20} textAnchor="end" height={48} tick={{ fontSize: 10, fill: '#525866' }} />
                   <YAxis tick={{ fontSize: 11, fill: '#525866' }} unit=" km" />
                   <Tooltip
                     contentStyle={{

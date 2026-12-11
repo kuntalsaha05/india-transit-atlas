@@ -214,8 +214,8 @@ export const SYSTEM_TICKETING_INFO: SystemTicketingProfile[] = [
     minFareInr: 10,
     maxFareInr: 60,
     dayPassInr: 75,
-    smartCardDiscountNote: 'Unified Kochi1 NCMC card works on both Metro Rail & electric Water Metro ferries with 10–20% card discounts.',
-    bookingChannelName: 'Kochi1 App / WhatsApp QR (+91 9188957400)',
+    smartCardDiscountNote: 'Unified Kochi 1 NCMC card works on both Metro Rail & electric Water Metro ferries with 10–20% card discounts.',
+    bookingChannelName: 'Kochi 1 App / WhatsApp QR (+91 9188957400)',
     bookingMethod: 'WhatsApp QR',
     directBookUrl: 'https://kochimetro.org',
     fareSlabs: [

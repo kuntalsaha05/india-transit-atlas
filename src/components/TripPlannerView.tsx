@@ -18,6 +18,7 @@ import {
   filterIndianRailways,
 } from '../data/indianRailwaysCatalog';
 import { computeWhenToLeave, haversineKm } from '../utils/geoLocation';
+import { isStaticPagesDeployment } from '../utils/staticPagesRuntime';
 import { OpenMapMarker, OpenMapPolyline, OpenSourceMap } from './OpenSourceMap';
 
 interface TripPlannerViewProps {
@@ -592,20 +593,40 @@ export const TripPlannerView: React.FC<TripPlannerViewProps> = ({
                     placeholder="Interests (e.g. museums, street food, riverside ferries, tech parks)..."
                     className="flex-1 px-3 py-2 text-xs bg-[#F8F7F4] border border-[#E2E0DA] rounded-md text-[#141821]"
                   />
-                  <button
-                    type="button"
-                    disabled={aiLoading}
-                    onClick={handleGenerateMindtripAi}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 rounded-md whitespace-nowrap transition-colors"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${aiLoading ? 'animate-spin' : ''}`} />
-                    <span>{aiLoading ? 'Building Live Plan...' : 'Customize with 2026 Web Prices'}</span>
-                  </button>
+                  {isStaticPagesDeployment() ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAiPlan(null);
+                        setAiError(null);
+                      }}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md whitespace-nowrap transition-colors"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Update Reference Plan</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={aiLoading}
+                      onClick={handleGenerateMindtripAi}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 rounded-md whitespace-nowrap transition-colors"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${aiLoading ? 'animate-spin' : ''}`} />
+                      <span>{aiLoading ? 'Building Live Plan...' : 'Customize with 2026 Web Prices'}</span>
+                    </button>
+                  )}
                 </div>
 
-                {aiError && (
+                {isStaticPagesDeployment() && (
+                  <p className="text-[11px] font-mono text-[#525866]">
+                    Static offline build · Uses curated 2026 reference transit fares and station-walk hotel estimates (no embedded AI key).
+                  </p>
+                )}
+
+                {aiError && !isStaticPagesDeployment() && (
                   <p className="text-xs text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] rounded p-3">
-                    {aiError} — showing verified local transit & hotel itinerary below.
+                    {aiError} — showing verified local transit &amp; hotel itinerary below.
                   </p>
                 )}
               </div>

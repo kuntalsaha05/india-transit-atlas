@@ -23,6 +23,7 @@ import {
   UnifiedIssuedTicket,
   getTomorrowIsoDate,
 } from '../types/unifiedGateway';
+import { isStaticPagesDeployment } from '../utils/staticPagesRuntime';
 
 interface RailStopItem {
   stationCode: string;
@@ -124,7 +125,7 @@ export const RailwaysRunningStatusBoard: React.FC<RailwaysRunningStatusBoardProp
   const availableZones = useMemo(
     () =>
       RAILWAY_ZONES.filter((z) =>
-        indianRailways.some((t) => (t.zone ?? '').toUpperCase() === z.code)
+        indianRailways.some((t) => (t.zone ?? '').toUpperCase() === z.code.toUpperCase())
       ),
     [indianRailways]
   );
@@ -504,7 +505,7 @@ export const RailwaysRunningStatusBoard: React.FC<RailwaysRunningStatusBoardProp
             {data && !data.foundInLiveSchedule && (
               <div className="p-4 bg-[#F8F7F4] border border-[#E2E0DA] rounded-lg space-y-3">
                 <p className="text-sm font-serif font-semibold text-[#141821]">
-                  Train #{data.trainNumber} — Official NTES &amp; Live Web Lookup
+                  Train #{data.trainNumber} — Official Indian Railways NTES Lookup
                 </p>
                 <p className="text-xs text-[#525866] leading-relaxed">{data.message}</p>
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -517,17 +518,29 @@ export const RailwaysRunningStatusBoard: React.FC<RailwaysRunningStatusBoardProp
                     <span>Open Official Indian Railways NTES</span>
                     <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                   </a>
-                  <button
-                    type="button"
-                    onClick={() => handleLiveLookup(data.trainNumber)}
-                    disabled={liveLookupLoading}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-[#141821] bg-white hover:bg-[#F3F1EC] border border-[#E2E0DA] rounded-md transition-colors"
-                  >
-                    <Globe className={`w-3.5 h-3.5 text-[#0F766E] ${liveLookupLoading ? 'animate-spin' : ''}`} />
-                    <span>{liveLookupLoading ? 'Looking up train...' : 'Lookup Train Details'}</span>
-                  </button>
+                  {isStaticPagesDeployment() ? (
+                    <a
+                      href={data.pnrUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-[#141821] bg-white hover:bg-[#F3F1EC] border border-[#E2E0DA] rounded-md transition-colors"
+                    >
+                      <span>Official PNR Enquiry</span>
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleLiveLookup(data.trainNumber)}
+                      disabled={liveLookupLoading}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-[#141821] bg-white hover:bg-[#F3F1EC] border border-[#E2E0DA] rounded-md transition-colors"
+                    >
+                      <Globe className={`w-3.5 h-3.5 text-[#0F766E] ${liveLookupLoading ? 'animate-spin' : ''}`} />
+                      <span>{liveLookupLoading ? 'Looking up train...' : 'Lookup Train Details'}</span>
+                    </button>
+                  )}
                 </div>
-                {liveLookupError && (
+                {liveLookupError && !isStaticPagesDeployment() && (
                   <p className="text-xs text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] rounded-md p-2.5">
                     {liveLookupError}
                   </p>

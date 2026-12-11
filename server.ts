@@ -77,7 +77,7 @@ const KNOWN_NETWORK_ALERTS: NetworkAlertItem[] = [
       'Daytime engineering, overhead equipment (OHE), and track-renewal mega blocks divert fast-line suburban services onto slow tracks between Matunga–Mulund and Mankhurd–Nerul.',
     sourceAgency: 'Central Railway / Western Railway Bulletins',
     sourceUrl: 'https://mrvc.indianrailways.gov.in',
-    updatedAt: '2026-11-15',
+    updatedAt: 'Sample · 2026 Ref.',
     coordinates: { lat: 19.0178, lng: 72.8432 },
   },
   {
@@ -93,7 +93,7 @@ const KNOWN_NETWORK_ALERTS: NetworkAlertItem[] = [
       'Temporary speed restrictions and brief off-peak headway adjustments occur near Janakpuri West and Majlis Park–Maujpur Phase-IV turnout tie-ins during CBTC signalling integration.',
     sourceAgency: 'DMRC Service Advisories',
     sourceUrl: 'https://www.delhimetrorail.com',
-    updatedAt: '2026-11-15',
+    updatedAt: 'Sample · 2026 Ref.',
     coordinates: { lat: 28.6289, lng: 77.0778 },
   },
   {
@@ -109,7 +109,7 @@ const KNOWN_NETWORK_ALERTS: NetworkAlertItem[] = [
       'Bowbazar crossover safety upgrades and Yellow/Orange Line airport extension commissioning cause periodic off-peak headway variations; select streetcar tram corridors remain suspended.',
     sourceAgency: 'Metro Railway, Kolkata & WBTC',
     sourceUrl: 'https://mtp.indianrailways.gov.in',
-    updatedAt: '2026-11-15',
+    updatedAt: 'Sample · 2026 Ref.',
     coordinates: { lat: 22.5646, lng: 88.3516 },
   },
   {
@@ -125,7 +125,7 @@ const KNOWN_NETWORK_ALERTS: NetworkAlertItem[] = [
       'Outer Ring Road / Silk Board Blue Line viaduct launching restricts arterial bus lanes overnight while Yellow Line (RV Road–Bommasandra) continues rolling-stock headway ramp-up.',
     sourceAgency: 'BMRCL Operations Notices',
     sourceUrl: 'https://english.bmrc.co.in',
-    updatedAt: '2026-11-15',
+    updatedAt: 'Sample · 2026 Ref.',
     coordinates: { lat: 12.9177, lng: 77.6238 },
   },
   {
@@ -141,7 +141,7 @@ const KNOWN_NETWORK_ALERTS: NetworkAlertItem[] = [
       'Surface MTC bus route diversions remain active along OMR/Arcot Road Phase-II viaduct zones; Poonamallee–Porur priority test runs operate on intermittent daytime blocks.',
     sourceAgency: 'CMRL & Southern Railway',
     sourceUrl: 'https://chennaimetrorail.org',
-    updatedAt: '2026-11-15',
+    updatedAt: 'Sample · 2026 Ref.',
     coordinates: { lat: 13.0042, lng: 80.2015 },
   },
   {
@@ -157,7 +157,7 @@ const KNOWN_NETWORK_ALERTS: NetworkAlertItem[] = [
       'Occasional 5–10 minute headway adjustments along Vyttila–Kakkanad and Fort Kochi channels during peak tidal currents and floating water-hyacinth clearance operations.',
     sourceAgency: 'Kochi Water Metro Ltd. (KWML)',
     sourceUrl: 'https://kochimetro.org',
-    updatedAt: '2026-11-15',
+    updatedAt: 'Sample · 2026 Ref.',
     coordinates: { lat: 9.9772, lng: 76.2747 },
   },
   {
@@ -173,7 +173,7 @@ const KNOWN_NETWORK_ALERTS: NetworkAlertItem[] = [
       'Fog-safety devices deployed on Vande Bharat, Rajdhani, and Shatabdi rakes; overnight express arrivals into New Delhi / Anand Vihar may carry 15–45 min buffer delays.',
     sourceAgency: 'Indian Railways NTES / IRCTC',
     sourceUrl: 'https://enquiry.indianrail.gov.in',
-    updatedAt: '2026-11-15',
+    updatedAt: 'Sample · 2026 Ref.',
     coordinates: { lat: 28.6419, lng: 77.2194 },
   },
 ];
@@ -864,7 +864,7 @@ async function createApp() {
 
     const zoneCounts = RAILWAY_ZONES.map((z) => ({
       ...z,
-      count: INDIAN_RAILWAY_CORRIDORS.filter((t) => (t.zone ?? '').toUpperCase() === z.code).length,
+      count: INDIAN_RAILWAY_CORRIDORS.filter((t) => (t.zone ?? '').toUpperCase() === z.code.toUpperCase()).length,
     })).filter((z) => z.count > 0);
 
     res.json({

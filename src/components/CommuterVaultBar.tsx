@@ -358,7 +358,7 @@ export const CommuterVaultBar: React.FC<CommuterVaultBarProps> = ({
             </div>
           ) : (
             <p className="text-xs text-[#525866] leading-relaxed">
-              Track your RuPay NCMC / city metro card balance across Delhi, Mumbai 1, Namma Metro, Kochi1, and Chennai Singara cards. Tap any saved commute on the left to deduct a trip.
+              Track your RuPay NCMC / city metro card balance across Delhi, Mumbai 1, Namma Metro, Kochi 1, and Chennai Singara cards. Tap any saved commute on the left to deduct a trip.
             </p>
           )}
         </div>

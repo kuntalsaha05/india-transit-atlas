@@ -64,12 +64,19 @@ export const CitiesDirectoryView: React.FC<CitiesDirectoryViewProps> = ({
     const cityMilestones = milestones.filter((m) => m.cityId === selectedCity.id);
     const citySources = getSourcesByIds(selectedCity.sourceIds);
 
-    const totalRailBrtWaterKm = citySystems
-      .filter((s) => s.status === 'Operational' || s.status === 'Partially Operational')
-      .reduce((acc, s) => acc + s.operationalLengthKm, 0);
-    const totalElevatedKm = citySystems.reduce((acc, s) => acc + s.elevatedKm, 0);
-    const totalUndergroundKm = citySystems.reduce((acc, s) => acc + s.undergroundKm, 0);
-    const totalAtGradeKm = citySystems.reduce((acc, s) => acc + s.atGradeKm, 0);
+    const operationalCitySystems = citySystems.filter(
+      (s) => s.status === 'Operational' || s.status === 'Partially Operational'
+    );
+    const totalRailBrtWaterKm = operationalCitySystems.reduce(
+      (acc, s) => acc + s.operationalLengthKm,
+      0
+    );
+    const hasSuburbanRail = operationalCitySystems.some(
+      (s) => s.modeId === 'suburban-rail' && s.operationalLengthKm > 0
+    );
+    const totalElevatedKm = operationalCitySystems.reduce((acc, s) => acc + s.elevatedKm, 0);
+    const totalUndergroundKm = operationalCitySystems.reduce((acc, s) => acc + s.undergroundKm, 0);
+    const totalAtGradeKm = operationalCitySystems.reduce((acc, s) => acc + s.atGradeKm, 0);
 
     return (
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
@@ -159,7 +166,12 @@ export const CitiesDirectoryView: React.FC<CitiesDirectoryViewProps> = ({
                 </div>
                 <div>
                   <div className="text-[11px] font-sans text-[#7D8491]">Corridor Network</div>
-                  <div className="text-base font-semibold text-[#1D4ED8]">{totalRailBrtWaterKm.toFixed(1)} km</div>
+                  <div className="text-base font-semibold text-[#1D4ED8]">
+                    {totalRailBrtWaterKm.toFixed(1)} km
+                  </div>
+                  {hasSuburbanRail && (
+                    <div className="text-[10px] font-sans text-[#525866]">incl. suburban rail</div>
+                  )}
                 </div>
               </div>
             </section>
@@ -450,9 +462,13 @@ export const CitiesDirectoryView: React.FC<CitiesDirectoryViewProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {filteredCities.map((city) => {
           const citySystems = systems.filter((s) => s.cityId === city.id);
-          const opKm = citySystems
-            .filter((s) => s.status === 'Operational' || s.status === 'Partially Operational')
-            .reduce((acc, s) => acc + s.operationalLengthKm, 0);
+          const opSystems = citySystems.filter(
+            (s) => s.status === 'Operational' || s.status === 'Partially Operational'
+          );
+          const opKm = opSystems.reduce((acc, s) => acc + s.operationalLengthKm, 0);
+          const includesSuburban = opSystems.some(
+            (s) => s.modeId === 'suburban-rail' && s.operationalLengthKm > 0
+          );
           return (
             <article
               key={city.id}
@@ -471,14 +487,14 @@ export const CitiesDirectoryView: React.FC<CitiesDirectoryViewProps> = ({
                   <span className="font-semibold text-[#141821]">{citySystems.length} transit systems:</span>{' '}
                   {citySystems.map((s) => s.shortName).join(' · ')}
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-mono tabular-nums text-[#141821]">
-                    {opKm.toFixed(1)} km mapped corridors
+                    {opKm.toFixed(1)} km{includesSuburban ? ' (incl. suburban rail)' : ' mapped corridors'}
                   </span>
                   <button
                     type="button"
                     onClick={() => onSelectCity(city.id)}
-                    className="text-xs font-semibold text-[#1D4ED8] hover:underline"
+                    className="text-xs font-semibold text-[#1D4ED8] hover:underline shrink-0"
                   >
                     Open 15-Section Profile →
                   </button>

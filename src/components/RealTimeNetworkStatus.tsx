@@ -15,6 +15,7 @@ import {
 import { useTransitData } from '../context/TransitDataContext';
 import { LiveTransitVehicle } from '../types/transit';
 import { computeWhenToLeave } from '../utils/geoLocation';
+import { isStaticPagesDeployment } from '../utils/staticPagesRuntime';
 import { OpenMapMarker, OpenSourceMap } from './OpenSourceMap';
 
 export interface NetworkAlertItem {
@@ -65,7 +66,8 @@ export const RealTimeNetworkStatus: React.FC<RealTimeNetworkStatusProps> = ({
   onSelectCity,
   onOpenBooking,
 }) => {
-  const { cities } = useTransitData();
+  const { cities, systems, getSourcesByIds } = useTransitData();
+  const isStaticMode = isStaticPagesDeployment();
   const [alerts, setAlerts] = useState<NetworkAlertItem[]>([]);
   const [loadingAlerts, setLoadingAlerts] = useState(true);
   const [alertsError, setAlertsError] = useState<string | null>(null);
@@ -299,16 +301,16 @@ export const RealTimeNetworkStatus: React.FC<RealTimeNetworkStatusProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#E2E0DA] pb-4 mb-6">
         <div>
           <p className="text-xs font-mono uppercase tracking-wider text-[#B45309]">
-            Live Metro & Bus Locations · OpenStreetMap · {liveTimestampIst ? `${liveTimestampIst} IST` : 'Updated 15 Nov 2026'}
+            Sample / Reference Service Advisories · OpenStreetMap · {liveTimestampIst ? `${liveTimestampIst} IST` : '2026 Reference Dataset'}
           </p>
           <h2
             id="realtime-network-status-heading"
             className="text-2xl sm:text-3xl font-serif font-semibold text-[#141821] mt-1"
           >
-            Real-time Network Status & When to Leave
+            Network Status, Sample Advisories &amp; When to Leave
           </h2>
           <p className="text-sm text-[#525866] mt-1 max-w-2xl">
-            Track live service disruptions, active metro trains and electric city buses on OpenStreetMap, and calculate the exact minute to leave home.
+            Curated sample reference advisories paired with IST timetable vehicle projections on OpenStreetMap and a commute timing calculator. Check official agency links below for live day-of-travel bulletins.
           </p>
         </div>
 
@@ -466,7 +468,13 @@ export const RealTimeNetworkStatus: React.FC<RealTimeNetworkStatusProps> = ({
                 </button>
               </div>
             ) : (
-              filteredAlerts.slice(0, 5).map((alert) => {
+              <>
+                <div className="px-4 py-2.5 bg-[#FFFBEB] text-[11px] text-[#92400E] flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <strong>Sample Reference Advisories:</strong> Illustrative 2026 engineering &amp; operational notices ({filteredAlerts.length} of {alerts.length} shown). Verify live bulletins via each operator link.
+                  </span>
+                </div>
+                {filteredAlerts.map((alert) => {
                 const isSelected = selectedAlert?.id === alert.id;
                 return (
                   <article
@@ -526,7 +534,8 @@ export const RealTimeNetworkStatus: React.FC<RealTimeNetworkStatusProps> = ({
                     </div>
                   </article>
                 );
-              })
+              })}
+              </>
             )}
           </div>
         </div>
@@ -621,56 +630,103 @@ export const RealTimeNetworkStatus: React.FC<RealTimeNetworkStatusProps> = ({
             </div>
           </div>
 
-          {/* Live 2026 Web Search Verification Panel */}
+          {/* Official Operator Portals (Static Mode) or Server Grounded Check */}
           <div className="bg-white border border-[#E2E0DA] rounded-xl p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-xs font-mono text-[#1D4ED8]">
-                  Live 2026 Web Search Sync · Grounded Operator Check
+            {isStaticMode ? (
+              <>
+                <div>
+                  <div className="text-xs font-mono text-[#0F766E]">
+                    Static Offline Reference Build · Official Operator Portals
+                  </div>
+                  <h3 className="text-base font-serif font-semibold text-[#141821] mt-0.5">
+                    Verify Live Bulletins &amp; Fares for {activeCity.name}
+                  </h3>
+                  <p className="text-xs text-[#525866] mt-1 leading-relaxed">
+                    This GitHub Pages deployment is a fully static client-side app with zero embedded AI/API keys. All fares and advisories shown here are curated 2026 reference data — open an official agency portal below for real-time day-of-travel notices:
+                  </p>
                 </div>
-                <h3 className="text-base font-serif font-semibold text-[#141821] mt-0.5">
-                  Verify Current 2026 Fares & Line Openings ({activeCity.name})
-                </h3>
-              </div>
-              <button
-                type="button"
-                disabled={verifyLoading}
-                onClick={handleVerifyLiveWeb}
-                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-white bg-[#141821] hover:bg-[#1D4ED8] disabled:opacity-60 rounded-md transition-colors whitespace-nowrap"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${verifyLoading ? 'animate-spin' : ''}`} />
-                <span>{verifyLoading ? 'Checking 2026 Sources...' : 'Check Latest 2026 Data'}</span>
-              </button>
-            </div>
-
-            {verifyError && (
-              <p className="text-xs text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] rounded p-3">
-                {verifyError}
-              </p>
-            )}
-
-            {verifyResult && (
-              <div className="pt-2 border-t border-[#E2E0DA] space-y-2.5">
-                <div className="text-xs text-[#141821] leading-relaxed whitespace-pre-line bg-[#F8F7F4] border border-[#E2E0DA] rounded p-3.5 max-h-[200px] overflow-y-auto">
-                  {verifyResult.summaryMarkdown}
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {systems
+                    .filter((s) => s.cityId === activeCity.id)
+                    .map((s) => {
+                      const primarySource = getSourcesByIds(s.sourceIds)[0];
+                      if (!primarySource?.url) return null;
+                      return (
+                        <a
+                          key={s.id}
+                          href={primarySource.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#141821] bg-[#F8F7F4] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] border border-[#E2E0DA] rounded-md transition-colors"
+                        >
+                          <span>{s.shortName}</span>
+                          <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        </a>
+                      );
+                    })}
+                  <a
+                    href="https://enquiry.indianrail.gov.in/mntes/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#141821] bg-[#F8F7F4] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] border border-[#E2E0DA] rounded-md transition-colors"
+                  >
+                    <span>Indian Railways NTES</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  </a>
                 </div>
-                {verifyResult.sources.length > 0 && (
-                  <div className="flex flex-wrap gap-3 text-xs">
-                    {verifyResult.sources.map((s) => (
-                      <a
-                        key={s.uri}
-                        href={s.uri}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline"
-                      >
-                        <span className="truncate max-w-[220px]">{s.title}</span>
-                        <ExternalLink className="w-3 h-3 shrink-0" />
-                      </a>
-                    ))}
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-mono text-[#1D4ED8]">
+                      Server Operator Verification · Curated + Live Check
+                    </div>
+                    <h3 className="text-base font-serif font-semibold text-[#141821] mt-0.5">
+                      Verify Current 2026 Fares &amp; Line Openings ({activeCity.name})
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={verifyLoading}
+                    onClick={handleVerifyLiveWeb}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-white bg-[#141821] hover:bg-[#1D4ED8] disabled:opacity-60 rounded-md transition-colors whitespace-nowrap"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${verifyLoading ? 'animate-spin' : ''}`} />
+                    <span>{verifyLoading ? 'Checking 2026 Sources...' : 'Check Latest 2026 Data'}</span>
+                  </button>
+                </div>
+
+                {verifyError && (
+                  <p className="text-xs text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] rounded p-3">
+                    {verifyError}
+                  </p>
+                )}
+
+                {verifyResult && (
+                  <div className="pt-2 border-t border-[#E2E0DA] space-y-2.5">
+                    <div className="text-xs text-[#141821] leading-relaxed whitespace-pre-line bg-[#F8F7F4] border border-[#E2E0DA] rounded p-3.5 max-h-[200px] overflow-y-auto">
+                      {verifyResult.summaryMarkdown}
+                    </div>
+                    {verifyResult.sources.length > 0 && (
+                      <div className="flex flex-wrap gap-3 text-xs">
+                        {verifyResult.sources.map((s) => (
+                          <a
+                            key={s.uri}
+                            href={s.uri}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline"
+                          >
+                            <span className="truncate max-w-[220px]">{s.title}</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
-              </div>
+              </>
             )}
           </div>
         </div>

@@ -329,7 +329,7 @@ const KNOWN_NETWORK_ALERTS = [
       'Daytime engineering, overhead equipment (OHE), and track-renewal mega blocks divert fast-line suburban services onto slow tracks between Matunga–Mulund and Mankhurd–Nerul.',
     sourceAgency: 'Central Railway / Western Railway Bulletins',
     sourceUrl: 'https://mrvc.indianrailways.gov.in',
-    updatedAt: '2026-11-15',
+    updatedAt: 'Sample · 2026 Ref.',
     coordinates: { lat: 19.0178, lng: 72.8432 },
   },
   {
@@ -345,7 +345,7 @@ const KNOWN_NETWORK_ALERTS = [
       'Temporary speed restrictions and brief off-peak headway adjustments occur near Janakpuri West and Majlis Park–Maujpur Phase-IV turnout tie-ins during CBTC signalling integration.',
     sourceAgency: 'DMRC Service Advisories',
     sourceUrl: 'https://www.delhimetrorail.com',
-    updatedAt: '2026-11-15',
+    updatedAt: 'Sample · 2026 Ref.',
     coordinates: { lat: 28.6289, lng: 77.0778 },
   },
   {
@@ -361,7 +361,7 @@ const KNOWN_NETWORK_ALERTS = [
       'Bowbazar crossover safety upgrades and Yellow/Orange Line airport extension commissioning cause periodic off-peak headway variations; select streetcar tram corridors remain suspended.',
     sourceAgency: 'Metro Railway, Kolkata & WBTC',
     sourceUrl: 'https://mtp.indianrailways.gov.in',
-    updatedAt: '2026-11-15',
+    updatedAt: 'Sample · 2026 Ref.',
     coordinates: { lat: 22.5646, lng: 88.3516 },
   },
   {
@@ -377,7 +377,7 @@ const KNOWN_NETWORK_ALERTS = [
       'Outer Ring Road / Silk Board Blue Line viaduct launching restricts arterial bus lanes overnight while Yellow Line (RV Road–Bommasandra) continues rolling-stock headway ramp-up.',
     sourceAgency: 'BMRCL Operations Notices',
     sourceUrl: 'https://english.bmrc.co.in',
-    updatedAt: '2026-11-15',
+    updatedAt: 'Sample · 2026 Ref.',
     coordinates: { lat: 12.9177, lng: 77.6238 },
   },
   {
@@ -393,7 +393,7 @@ const KNOWN_NETWORK_ALERTS = [
       'Surface MTC bus route diversions remain active along OMR/Arcot Road Phase-II viaduct zones; Poonamallee–Porur priority test runs operate on intermittent daytime blocks.',
     sourceAgency: 'CMRL & Southern Railway',
     sourceUrl: 'https://chennaimetrorail.org',
-    updatedAt: '2026-11-15',
+    updatedAt: 'Sample · 2026 Ref.',
     coordinates: { lat: 13.0042, lng: 80.2015 },
   },
   {
@@ -409,7 +409,7 @@ const KNOWN_NETWORK_ALERTS = [
       'Occasional 5–10 minute headway adjustments along Vyttila–Kakkanad and Fort Kochi channels during peak tidal currents and floating water-hyacinth clearance operations.',
     sourceAgency: 'Kochi Water Metro Ltd. (KWML)',
     sourceUrl: 'https://kochimetro.org',
-    updatedAt: '2026-11-15',
+    updatedAt: 'Sample · 2026 Ref.',
     coordinates: { lat: 9.9772, lng: 76.2747 },
   },
   {
@@ -425,7 +425,7 @@ const KNOWN_NETWORK_ALERTS = [
       'Fog-safety devices deployed on Vande Bharat, Rajdhani, and Shatabdi rakes; overnight express arrivals into New Delhi / Anand Vihar may carry 15–45 min buffer delays.',
     sourceAgency: 'Indian Railways NTES / IRCTC',
     sourceUrl: 'https://enquiry.indianrail.gov.in',
-    updatedAt: '2026-11-15',
+    updatedAt: 'Sample · 2026 Ref.',
     coordinates: { lat: 28.6419, lng: 77.2194 },
   },
 ];
@@ -1359,7 +1359,7 @@ async function handleStaticApiRequest(
 
     const zoneCounts = RAILWAY_ZONES.map((z) => ({
       ...z,
-      count: INDIAN_RAILWAY_CORRIDORS.filter((t) => (t.zone ?? '').toUpperCase() === z.code).length,
+      count: INDIAN_RAILWAY_CORRIDORS.filter((t) => (t.zone ?? '').toUpperCase() === z.code.toUpperCase()).length,
     })).filter((z) => z.count > 0);
 
     return jsonResponse({
@@ -1566,36 +1566,57 @@ async function handleStaticApiRequest(
         { serviceCode: 'WR-90214', operator: 'Western Railway', corridor: 'Western Line', serviceType: 'Fast EMU', originHub: 'Churchgate / Dadar', destination: 'Virar', platform: 'PF 4', headwayMin: 6, offsetMin: 2, coaches: '15-Car', crowd: 'High' },
         { serviceCode: 'WR-94018', operator: 'Western Railway', corridor: 'Western Line', serviceType: 'AC Local', originHub: 'Churchgate / Andheri', destination: 'Borivali', platform: 'PF 2', headwayMin: 18, offsetMin: 5, coaches: '12-Car AC', crowd: 'Moderate' },
         { serviceCode: 'CR-95106', operator: 'Central Railway', corridor: 'Central Main Line', serviceType: 'Fast EMU', originHub: 'Mumbai CSMT / Dadar', destination: 'Kalyan / Kasara', platform: 'PF 5', headwayMin: 7, offsetMin: 4, coaches: '12-Car', crowd: 'High' },
+        { serviceCode: 'CR-98210', operator: 'Central Railway', corridor: 'Harbour Line', serviceType: 'Slow EMU', originHub: 'Mumbai CSMT / Wadala', destination: 'Panvel (Navi Mumbai)', platform: 'PF 1', headwayMin: 8, offsetMin: 6, coaches: '12-Car', crowd: 'Moderate' },
         { serviceCode: 'M3-AQ11', operator: 'MMRCL', corridor: 'Aqua Line 3', serviceType: 'Metro', originHub: 'BKC / Worli', destination: 'Cuffe Parade', platform: 'PF 2', headwayMin: 6, offsetMin: 3, coaches: '8-Car', crowd: 'Low' },
+        { serviceCode: 'M1-BL04', operator: 'MMOPL', corridor: 'Blue Line 1', serviceType: 'Metro', originHub: 'Ghatkopar', destination: 'Versova', platform: 'PF 1', headwayMin: 4, offsetMin: 1, coaches: '4-Car', crowd: 'High' },
       ],
       delhi: [
         { serviceCode: 'RRTS-104', operator: 'NCRTC', corridor: 'Delhi–Meerut RRTS', serviceType: 'Namo Bharat RRTS', originHub: 'Anand Vihar / New Ashok Nagar', destination: 'Meerut South / Modipuram', platform: 'PF 1', headwayMin: 15, offsetMin: 4, coaches: '6-Car (1 Premium)', crowd: 'Low' },
         { serviceCode: 'DMRC-AE08', operator: 'DMRC', corridor: 'Airport Express (Orange)', serviceType: 'Airport Express', originHub: 'New Delhi', destination: 'IGI Airport T3 / Yashobhoomi', platform: 'PF 2', headwayMin: 10, offsetMin: 3, coaches: '6-Car High-Speed', crowd: 'Low' },
         { serviceCode: 'DMRC-YL42', operator: 'DMRC', corridor: 'Yellow Line', serviceType: 'Metro', originHub: 'Rajiv Chowk', destination: 'Millennium City Centre Gurugram', platform: 'PF 1', headwayMin: 3, offsetMin: 1, coaches: '8-Car', crowd: 'High' },
         { serviceCode: 'DMRC-BL19', operator: 'DMRC', corridor: 'Blue Line', serviceType: 'Metro', originHub: 'Rajiv Chowk', destination: 'Noida Electronic City', platform: 'PF 3', headwayMin: 4, offsetMin: 2, coaches: '8-Car', crowd: 'Moderate' },
+        { serviceCode: 'DMRC-MG11', operator: 'DMRC', corridor: 'Magenta Line', serviceType: 'Metro (GoA 4)', originHub: 'Hauz Khas', destination: 'Botanical Garden', platform: 'PF 2', headwayMin: 5, offsetMin: 3, coaches: '6-Car Driverless', crowd: 'Moderate' },
+        { serviceCode: 'DMRC-VL27', operator: 'DMRC', corridor: 'Violet Line', serviceType: 'Metro', originHub: 'Kashmere Gate', destination: 'Raja Nahar Singh (Ballabhgarh)', platform: 'PF 4', headwayMin: 5, offsetMin: 4, coaches: '6-Car', crowd: 'Moderate' },
       ],
       bengaluru: [
         { serviceCode: 'BMRCL-PL22', operator: 'BMRCL', corridor: 'Purple Line', serviceType: 'Metro', originHub: 'Majestic', destination: 'Whitefield (Kadugodi)', platform: 'PF 1', headwayMin: 4, offsetMin: 2, coaches: '6-Car', crowd: 'High' },
+        { serviceCode: 'BMRCL-PL29', operator: 'BMRCL', corridor: 'Purple Line', serviceType: 'Metro', originHub: 'MG Road', destination: 'Challaghatta', platform: 'PF 2', headwayMin: 4, offsetMin: 1, coaches: '6-Car', crowd: 'Moderate' },
         { serviceCode: 'BMRCL-GL15', operator: 'BMRCL', corridor: 'Green Line', serviceType: 'Metro', originHub: 'Majestic', destination: 'Madavara / Silk Institute', platform: 'PF 3', headwayMin: 5, offsetMin: 3, coaches: '6-Car', crowd: 'Moderate' },
         { serviceCode: 'BMRCL-YL05', operator: 'BMRCL', corridor: 'Yellow Line', serviceType: 'Metro', originHub: 'RV Road', destination: 'Bommasandra (Electronic City)', platform: 'PF 1', headwayMin: 12, offsetMin: 6, coaches: '6-Car CBTC', crowd: 'Moderate' },
+        { serviceCode: 'BMTC-KIA7', operator: 'BMTC Vayu Vajra', corridor: 'Airport Express Bus', serviceType: 'AC Volvo EV', originHub: 'Majestic / Hebbal', destination: 'Kempegowda Int’l Airport (BLR)', platform: 'Bay 14', headwayMin: 15, offsetMin: 5, coaches: 'AC Electric', crowd: 'Low' },
+        { serviceCode: 'SWR-06521', operator: 'South Western Railway', corridor: 'Bengaluru MEMU', serviceType: 'Suburban MEMU', originHub: 'KSR Bengaluru', destination: 'Whitefield / Bangarapet', platform: 'PF 6', headwayMin: 25, offsetMin: 9, coaches: '12-Car MEMU', crowd: 'Moderate' },
       ],
       kolkata: [
         { serviceCode: 'ER-37819', operator: 'Eastern Railway', corridor: 'Howrah Main', serviceType: 'Fast EMU', originHub: 'Howrah Junction', destination: 'Barddhaman', platform: 'PF 7', headwayMin: 14, offsetMin: 4, coaches: '12-Car', crowd: 'High' },
+        { serviceCode: 'ER-31315', operator: 'Eastern Railway', corridor: 'Sealdah North', serviceType: 'Slow EMU', originHub: 'Sealdah', destination: 'Kalyani Simanta', platform: 'PF 3', headwayMin: 10, offsetMin: 3, coaches: '12-Car', crowd: 'High' },
         { serviceCode: 'KM-GR09', operator: 'Kolkata Metro', corridor: 'Green Line', serviceType: 'Metro', originHub: 'Howrah Maidan', destination: 'Salt Lake Sector V', platform: 'PF 1', headwayMin: 8, offsetMin: 2, coaches: '6-Car', crowd: 'Moderate' },
+        { serviceCode: 'KM-BL14', operator: 'Kolkata Metro', corridor: 'Blue Line', serviceType: 'Metro', originHub: 'Esplanade', destination: 'Dakshineswar / Kavi Subhash', platform: 'PF 2', headwayMin: 5, offsetMin: 1, coaches: '8-Car AC', crowd: 'High' },
+        { serviceCode: 'KM-OR03', operator: 'Kolkata Metro', corridor: 'Orange Line', serviceType: 'Metro', originHub: 'Kavi Subhash', destination: 'Hemanta Mukhopadhyay (Ruby)', platform: 'PF 1', headwayMin: 15, offsetMin: 6, coaches: '6-Car', crowd: 'Low' },
+        { serviceCode: 'SER-38411', operator: 'South Eastern Railway', corridor: 'Howrah – Kharagpur', serviceType: 'Fast EMU', originHub: 'Howrah', destination: 'Panskura / Kharagpur', platform: 'PF 19', headwayMin: 18, offsetMin: 7, coaches: '12-Car', crowd: 'Moderate' },
       ],
       chennai: [
         { serviceCode: 'SR-40112', operator: 'Southern Railway', corridor: 'Beach – Tambaram', serviceType: 'Slow EMU', originHub: 'Chennai Beach', destination: 'Tambaram', platform: 'PF 2', headwayMin: 8, offsetMin: 3, coaches: '12-Car', crowd: 'High' },
+        { serviceCode: 'SR-41008', operator: 'Southern Railway', corridor: 'MRTS Elevated', serviceType: 'MRTS EMU', originHub: 'Chennai Beach', destination: 'Velachery', platform: 'PF 4', headwayMin: 12, offsetMin: 5, coaches: '9-Car', crowd: 'Moderate' },
         { serviceCode: 'CMRL-BL14', operator: 'CMRL', corridor: 'Blue Line', serviceType: 'Metro', originHub: 'Chennai Central', destination: 'Chennai Airport (MAA)', platform: 'PF 2', headwayMin: 6, offsetMin: 2, coaches: '4-Car', crowd: 'Low' },
+        { serviceCode: 'CMRL-GL08', operator: 'CMRL', corridor: 'Green Line', serviceType: 'Metro', originHub: 'Chennai Central', destination: 'St. Thomas Mount', platform: 'PF 1', headwayMin: 7, offsetMin: 4, coaches: '4-Car', crowd: 'Moderate' },
+        { serviceCode: 'SR-43105', operator: 'Southern Railway', corridor: 'West Line', serviceType: 'Fast EMU', originHub: 'MMC (Moore Market)', destination: 'Avadi / Arakkonam', platform: 'PF 5', headwayMin: 15, offsetMin: 6, coaches: '12-Car', crowd: 'Moderate' },
+        { serviceCode: 'MTC-21G', operator: 'MTC Chennai', corridor: 'Anna Salai Arterial', serviceType: 'Low-Floor Bus', originHub: 'Broadway', destination: 'Tambaram / Guindy', platform: 'Bay 4', headwayMin: 9, offsetMin: 1, coaches: 'AC Electric', crowd: 'Moderate' },
       ],
       hyderabad: [
         { serviceCode: 'HMRL-BL07', operator: 'HMRL', corridor: 'Blue Line', serviceType: 'Metro', originHub: 'Ameerpet', destination: 'Raidurg (HITEC City)', platform: 'PF 1', headwayMin: 4, offsetMin: 2, coaches: '3-Car', crowd: 'High' },
-        { serviceCode: 'HMRL-RD11', operator: 'HMRL', corridor: 'Red Line', serviceType: 'Metro', originHub: 'Ameerpet', destination: 'LB Nagar', platform: 'PF 2', headwayMin: 5, offsetMin: 3, coaches: '3-Car', crowd: 'Moderate' },
+        { serviceCode: 'HMRL-BL12', operator: 'HMRL', corridor: 'Blue Line', serviceType: 'Metro', originHub: 'Ameerpet', destination: 'Nagole', platform: 'PF 2', headwayMin: 5, offsetMin: 4, coaches: '3-Car', crowd: 'Moderate' },
+        { serviceCode: 'HMRL-RD11', operator: 'HMRL', corridor: 'Red Line', serviceType: 'Metro', originHub: 'Ameerpet', destination: 'LB Nagar', platform: 'PF 3', headwayMin: 5, offsetMin: 3, coaches: '3-Car', crowd: 'Moderate' },
+        { serviceCode: 'HMRL-GR04', operator: 'HMRL', corridor: 'Green Line', serviceType: 'Metro', originHub: 'JBS Parade Ground', destination: 'MG Bus Station (MGBS)', platform: 'PF 1', headwayMin: 7, offsetMin: 1, coaches: '3-Car', crowd: 'Low' },
+        { serviceCode: 'SCR-47119', operator: 'South Central Railway', corridor: 'MMTS Phase II', serviceType: 'Suburban MMTS', originHub: 'Secunderabad', destination: 'Lingampalli / Falaknuma', platform: 'PF 6', headwayMin: 20, offsetMin: 8, coaches: '9-Car EMU', crowd: 'Moderate' },
+        { serviceCode: 'TGSRTC-AJ1', operator: 'TGSRTC Pushpak', corridor: 'Airport Liner', serviceType: 'AC Airport Bus', originHub: 'Gachibowli / JBS', destination: 'RGIA Shamshabad Airport', platform: 'Bay 2', headwayMin: 20, offsetMin: 5, coaches: 'AC Coach', crowd: 'Low' },
       ],
     };
 
     const chosen = TEMPLATES[cityId] ?? [
-      { serviceCode: `${cityId.slice(0, 3).toUpperCase()}-M01`, operator: 'City Metro Corp.', corridor: 'Line 1 Trunk', serviceType: 'Metro', originHub: 'Central Interchange', destination: 'North / Airport Terminal', platform: 'PF 1', headwayMin: 7, offsetMin: 2, coaches: '3-Car', crowd: 'Moderate' as const },
-      { serviceCode: `${cityId.slice(0, 3).toUpperCase()}-M02`, operator: 'City Metro Corp.', corridor: 'Line 2 Trunk', serviceType: 'Metro', originHub: 'Central Interchange', destination: 'East / IT Park Terminal', platform: 'PF 2', headwayMin: 8, offsetMin: 5, coaches: '3-Car', crowd: 'Low' as const },
+      { serviceCode: `${cityId.slice(0, 3).toUpperCase()}-M01`, operator: 'City Metro Corp.', corridor: 'Line 1 Trunk (Northbound)', serviceType: 'Metro', originHub: 'Central Interchange', destination: 'North / Airport Terminal', platform: 'PF 1', headwayMin: 7, offsetMin: 2, coaches: '3-Car', crowd: 'Moderate' as const },
+      { serviceCode: `${cityId.slice(0, 3).toUpperCase()}-M02`, operator: 'City Metro Corp.', corridor: 'Line 1 Trunk (Southbound)', serviceType: 'Metro', originHub: 'Central Interchange', destination: 'South / Civic Hub', platform: 'PF 2', headwayMin: 7, offsetMin: 5, coaches: '3-Car', crowd: 'Low' as const },
+      { serviceCode: `${cityId.slice(0, 3).toUpperCase()}-M03`, operator: 'City Metro Corp.', corridor: 'Line 2 East–West', serviceType: 'Metro', originHub: 'Central Interchange', destination: 'IT Park / Industrial Zone', platform: 'PF 3', headwayMin: 8, offsetMin: 3, coaches: '3-Car', crowd: 'Moderate' as const },
+      { serviceCode: `${cityId.slice(0, 3).toUpperCase()}-B04`, operator: 'City Bus / Feeder Corp.', corridor: 'AC Express Feeder', serviceType: 'Electric Bus', originHub: 'Metro Plaza', destination: 'Railway Junction / Bus Stand', platform: 'Bay 1', headwayMin: 10, offsetMin: 4, coaches: 'Low-Floor EV', crowd: 'Low' as const },
     ];
 
     const minutePhase = now.getMinutes();
@@ -1688,20 +1709,24 @@ async function handleStaticApiRequest(
 
 let installed = false;
 
+export function isStaticPagesDeployment(): boolean {
+  const isStaticPagesBuild = import.meta.env.VITE_STATIC_PAGES === 'true';
+  const isGitHubPagesHost =
+    typeof window !== 'undefined' &&
+    typeof window.location?.hostname === 'string' &&
+    window.location.hostname.endsWith('.github.io');
+  return isStaticPagesBuild || isGitHubPagesHost;
+}
+
 export function installStaticPagesApiFallback(): void {
   if (installed || typeof window === 'undefined' || typeof window.fetch !== 'function') {
     return;
   }
   installed = true;
 
-  const isStaticPagesBuild = import.meta.env.VITE_STATIC_PAGES === 'true';
-  const isGitHubPagesHost =
-    typeof window.location?.hostname === 'string' &&
-    window.location.hostname.endsWith('.github.io');
-
   // When served by the Express backend (AI Studio dev/preview, Cloud Run, localhost),
   // /api/* routes are handled natively on the server—never mutate window.fetch.
-  if (!isStaticPagesBuild && !isGitHubPagesHost) {
+  if (!isStaticPagesDeployment()) {
     return;
   }
 
