@@ -45,6 +45,8 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
       jaipur: 'Jaipur',
       agra: 'Agra',
       indore: 'Indore',
+      patna: 'Patna',
+      bhopal: 'Bhopal',
     };
     return systems
       .filter((s) => s.modeId === 'metro-rail')
@@ -294,8 +296,8 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#B45309]">
                         {sys.underConstructionKm > 0 ? `${sys.underConstructionKm.toFixed(1)} km` : '—'}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums">
-                        {sys.totalStations.toLocaleString()}
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums" title={sys.stopsNote}>
+                        {sys.totalStations > 0 ? sys.totalStations.toLocaleString() : '—'}
                       </td>
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums">
                         {sys.dailyRidershipAvg ? sys.dailyRidershipAvg.toLocaleString() : '—'}
@@ -322,7 +324,7 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
                     {systems.reduce((acc, s) => acc + s.totalStations, 0).toLocaleString()}
                   </td>
                   <td className="py-3 px-4 text-right font-mono tabular-nums">—</td>
-                  <td className="py-3 px-4 text-[11px] font-normal text-[#525866]">Matches 15-City Sum</td>
+                  <td className="py-3 px-4 text-[11px] font-normal text-[#525866]">Matches {cities.length}-City Sum</td>
                 </tr>
               </tfoot>
             </table>
@@ -420,7 +422,7 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
                 {expansionTotals.uc.km.toFixed(2)} km
               </div>
               <div className="text-[11px] font-mono text-[#6B7280] mt-1">
-                {expansionTotals.uc.count} active projects (incl. Kochi 11.2 km)
+                {expansionTotals.uc.count} active under-construction corridors
               </div>
             </div>
             <div className="bg-white border border-[#E2E0DA] rounded-lg p-5">
@@ -429,7 +431,7 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
                 {expansionTotals.approved.km.toFixed(2)} km
               </div>
               <div className="text-[11px] font-mono text-[#6B7280] mt-1">
-                {expansionTotals.approved.count} approved projects (Delhi, Bengaluru, Lucknow 11.17 km)
+                {expansionTotals.approved.count} approved corridors across active cities
               </div>
             </div>
             <div className="bg-white border border-[#E2E0DA] rounded-lg p-5">
@@ -438,7 +440,7 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
                 {expansionTotals.proposed.km.toFixed(1)} km
               </div>
               <div className="text-[11px] font-mono text-[#6B7280] mt-1">
-                {expansionTotals.proposed.count} DPR-stage project
+                {expansionTotals.proposed.count} DPR-stage project{expansionTotals.proposed.count === 1 ? '' : 's'}
               </div>
             </div>
           </div>

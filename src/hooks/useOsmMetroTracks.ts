@@ -8,7 +8,18 @@ interface CachedCityTracks {
 }
 
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
-const STORAGE_PREFIX = 'transitgo_osm_metro_v1_';
+const STORAGE_PREFIX = 'transitgo_osm_metro_v2_';
+
+const EXCLUDED_DELHI_LINE_IDS = new Set(['osm-delhi-aqua-noida', 'osm-delhi-rrts']);
+function filterCityOsmLines(cityId: string, lines: OsmMetroLine[]): OsmMetroLine[] {
+  if (cityId !== 'delhi') return lines;
+  return lines.filter(
+    (line) =>
+      !EXCLUDED_DELHI_LINE_IDS.has(line.id) &&
+      line.mode !== 'rrts' &&
+      !/aqua\s*line|noida\s*metro|\bnmrc\b|rrts|namo\s*bharat/i.test(line.name)
+  );
+}
 
 const memoryCache = new Map<string, CachedCityTracks>();
 const inFlightRequests = new Map<string, Promise<CachedCityTracks>>();
@@ -67,9 +78,10 @@ async function fetchCityTracks(cityId: string): Promise<CachedCityTracks> {
         if (contentType.includes('json')) {
           const snapData = (await snapRes.json()) as OsmMetroLinesResponse;
           if (Array.isArray(snapData.lines) && snapData.lines.length > 0) {
+            const filteredLines = filterCityOsmLines(cityId, snapData.lines);
             const entry: CachedCityTracks = {
               expiresAt: Date.now() + CACHE_TTL_MS,
-              lines: snapData.lines,
+              lines: filteredLines,
               source: 'osm-overpass',
             };
             memoryCache.set(cityId, entry);
@@ -89,10 +101,11 @@ async function fetchCityTracks(cityId: string): Promise<CachedCityTracks> {
         return { expiresAt: Date.now() + 60_000, lines: [], source: 'unavailable' };
       }
       const data = (await res.json()) as OsmMetroLinesResponse;
+      const filteredLines = Array.isArray(data.lines) ? filterCityOsmLines(cityId, data.lines) : [];
       const entry: CachedCityTracks = {
-        expiresAt: Date.now() + (data.lines?.length ? CACHE_TTL_MS : 60_000),
-        lines: Array.isArray(data.lines) ? data.lines : [],
-        source: data.lines?.length ? 'osm-overpass' : 'unavailable',
+        expiresAt: Date.now() + (filteredLines.length ? CACHE_TTL_MS : 60_000),
+        lines: filteredLines,
+        source: filteredLines.length ? 'osm-overpass' : 'unavailable',
       };
       memoryCache.set(cityId, entry);
       if (entry.lines.length > 0) {

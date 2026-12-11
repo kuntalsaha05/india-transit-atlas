@@ -47,6 +47,8 @@ export const OSM_METRO_CITY_BBOXES: Record<string, CityBBox> = {
   kanpur: { south: 26.39, west: 80.20, north: 26.55, east: 80.42 },
   agra: { south: 27.14, west: 77.96, north: 27.22, east: 78.09 },
   indore: { south: 22.66, west: 75.78, north: 22.80, east: 75.94 },
+  patna: { south: 25.55, west: 85.05, north: 25.65, east: 85.22 },
+  bhopal: { south: 23.18, west: 77.36, north: 23.31, east: 77.49 },
 };
 
 // Strictly allowlisted ₹0 free public OpenStreetMap Overpass mirrors
@@ -144,9 +146,7 @@ interface CityLineRule {
 const CITY_LINE_RULES: Record<string, CityLineRule[]> = {
   delhi: [
     { key: 'delhi-airport-orange', name: 'Airport Express (Orange Line)', shortCode: 'AE', colorHex: '#EA580C', match: /airport\s*express|orange\s*line|yashobhoomi|oel|\bael\b/i },
-    { key: 'delhi-aqua-noida', name: 'Noida–Greater Noida Aqua Line', shortCode: 'AQ', colorHex: '#0891B2', match: /aqua\s*line|noida\s*metro|\bnmrc\b|sector\s*51.*depot|depot.*sector\s*51/i },
     { key: 'delhi-rapid-gurugram', name: 'Rapid Metro Gurugram', shortCode: 'RM', colorHex: '#0284C7', match: /rapid\s*metro|\brmgl\b|cyber\s*city|sector\s*55.*56|phase\s*3.*sikanderpur/i },
-    { key: 'delhi-rrts', name: 'Namo Bharat RRTS (Delhi–Meerut)', shortCode: 'RRTS', colorHex: '#0F766E', mode: 'rrts', match: /rrts|namo\s*bharat|rapid\s*x|ncrtc|meerut/i },
     { key: 'delhi-yellow', name: 'Yellow Line (Line 2)', shortCode: 'YL', colorHex: '#EAB308', match: /yellow\s*line|\bline\s*2\b|samaypur|millennium\s*city|huda\s*city|\byl\b/i },
     { key: 'delhi-blue', name: 'Blue Line (Line 3 / 4)', shortCode: 'BL', colorHex: '#1D4ED8', match: /blue\s*line|\bline\s*3\b|\bline\s*4\b|dwarka\s*sector\s*21|noida\s*electronic|vaishali|\bbl\b/i },
     { key: 'delhi-red', name: 'Red Line (Line 1)', shortCode: 'RD', colorHex: '#DC2626', match: /red\s*line|\bline\s*1\b|rithala|shaheed\s*sthal|dilshad\s*garden|\brl\b/i },
@@ -155,7 +155,6 @@ const CITY_LINE_RULES: Record<string, CityLineRule[]> = {
     { key: 'delhi-pink', name: 'Pink Line (Line 7)', shortCode: 'PK', colorHex: '#EC4899', match: /pink\s*line|\bline\s*7\b|majlis\s*park|shiv\s*vihar|maujpur|yamuna\s*vihar|mukundpur/i },
     { key: 'delhi-magenta', name: 'Magenta Line (Line 8)', shortCode: 'MG', colorHex: '#C026D3', match: /magenta\s*line|\bline\s*8\b|janakpuri\s*west.*botanical|botanical.*janakpuri|krishna\s*park/i },
     { key: 'delhi-grey', name: 'Grey Line (Line 9)', shortCode: 'GY', colorHex: '#64748B', match: /grey\s*line|gray\s*line|\bline\s*9\b|dhansa|najafgarh/i },
-    { key: 'delhi-golden', name: 'Golden Line (Line 10)', shortCode: 'GL', colorHex: '#CA8A04', match: /golden\s*line|silver\s*line|\bline\s*10\b|tughlakabad.*aerocity/i },
   ],
   mumbai: [
     { key: 'mumbai-monorail', name: 'Mumbai Monorail (Line 1)', shortCode: 'MONO', colorHex: '#16A34A', mode: 'monorail', match: /monorail|chembur.*sant\s*gadge|jacob\s*circle|wadala\s*depot/i },
@@ -234,6 +233,12 @@ const CITY_LINE_RULES: Record<string, CityLineRule[]> = {
   indore: [
     { key: 'ind-yellow', name: 'Indore Metro Yellow Line', shortCode: 'INY', colorHex: '#EAB308', match: /yellow|ring|super\s*corridor|gandhi\s*nagar|indore/i },
   ],
+  patna: [
+    { key: 'pat-blue', name: 'Patna Metro Blue Line', shortCode: 'PMB', colorHex: '#1D4ED8', match: /blue|isbt|malahi\s*pakri|patna/i },
+  ],
+  bhopal: [
+    { key: 'bho-orange', name: 'Bhoj Metro Orange Line', shortCode: 'BMO', colorHex: '#EA580C', match: /orange|subhash\s*nagar|aiims|rani\s*kamalapati|bhopal|bhoj/i },
+  ],
 };
 
 // Default primary line for single-line metro cities when OSM ways lack individual relation/name tags
@@ -244,6 +249,8 @@ const SINGLE_LINE_CITY_DEFAULTS: Record<string, MetroClassification> = {
   kanpur: { key: 'knp-orange', name: 'Kanpur Metro Orange Line', shortCode: 'KMO', colorHex: '#EA580C', mode: 'metro' },
   agra: { key: 'agr-yellow', name: 'Agra Metro Yellow Line', shortCode: 'AGY', colorHex: '#EAB308', mode: 'metro' },
   indore: { key: 'ind-yellow', name: 'Indore Metro Yellow Line', shortCode: 'INY', colorHex: '#EAB308', mode: 'metro' },
+  patna: { key: 'pat-blue', name: 'Patna Metro Blue Line', shortCode: 'PMB', colorHex: '#1D4ED8', mode: 'metro' },
+  bhopal: { key: 'bho-orange', name: 'Bhoj Metro Orange Line', shortCode: 'BMO', colorHex: '#EA580C', mode: 'metro' },
 };
 
 export function classifyIndianMetroLine(
@@ -259,6 +266,17 @@ export function classifyIndianMetroLine(
   const routeType = (tags.route || tags.railway || '').toLowerCase();
 
   const haystack = `${name} ${ref} ${colour} ${from} ${to} ${network}`.trim();
+
+  // Exclude separate non-DMRC systems (Noida Aqua Line / NMRC, Namo Bharat RRTS / NCRTC) from Delhi Metro line lists
+  if (
+    cityId === 'delhi' &&
+    /aqua\s*line|noida\s*metro|\bnmrc\b|sector\s*51.*depot|depot.*sector\s*51|rrts|namo\s*bharat|rapid\s*x|ncrtc|meerut/i.test(
+      haystack
+    )
+  ) {
+    return null;
+  }
+
   const rules = CITY_LINE_RULES[cityId] ?? [];
 
   for (const rule of rules) {

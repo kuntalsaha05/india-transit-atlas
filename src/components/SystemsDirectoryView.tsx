@@ -169,10 +169,15 @@ export const SystemsDirectoryView: React.FC<SystemsDirectoryViewProps> = ({
                 </div>
               </div>
               <div>
-                <div className="text-xs font-sans text-[#525866]">Stations / Stops</div>
+                <div className="text-xs font-sans text-[#525866]">Stations</div>
                 <div className="text-xl font-semibold text-[#141821]">
-                  {selectedSystem.totalStations.toLocaleString()}
+                  {selectedSystem.totalStations > 0 ? selectedSystem.totalStations.toLocaleString() : '—'}
                 </div>
+                {selectedSystem.totalStations === 0 && selectedSystem.stopsNote && (
+                  <div className="text-[11px] font-sans text-[#525866] mt-0.5 leading-snug">
+                    {selectedSystem.stopsNote}
+                  </div>
+                )}
               </div>
               <div>
                 <div className="text-xs font-sans text-[#525866]">Daily Ridership ({selectedSystem.ridershipDate})</div>
@@ -551,9 +556,11 @@ export const SystemsDirectoryView: React.FC<SystemsDirectoryViewProps> = ({
                         {sys.operationalLengthKm > 0 ? `${sys.operationalLengthKm} km` : 'Surface'}
                       </div>
                     </div>
-                    <div>
+                    <div title={sys.stopsNote}>
                       <div className="text-[11px] font-sans text-[#7D8491]">Stations</div>
-                      <div className="font-semibold text-[#141821]">{sys.totalStations.toLocaleString()}</div>
+                      <div className="font-semibold text-[#141821]">
+                        {sys.totalStations > 0 ? sys.totalStations.toLocaleString() : '—'}
+                      </div>
                     </div>
                     <div>
                       <div className="text-[11px] font-sans text-[#7D8491]">Daily Avg</div>

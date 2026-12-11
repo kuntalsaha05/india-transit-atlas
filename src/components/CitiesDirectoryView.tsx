@@ -510,13 +510,13 @@ export const CitiesDirectoryView: React.FC<CitiesDirectoryViewProps> = ({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1.5">
             <p className="text-xs font-mono uppercase tracking-wider text-[#0F766E]">
-              Coming Soon Cities & Corridor Extensions · {comingSoonCities.length} Projects Indexed
+              Coming Soon Cities · {comingSoonCities.length} Cities Indexed
             </p>
             <h2 className="text-2xl sm:text-3xl font-serif font-semibold text-[#141821]">
               Future Pipeline
             </h2>
             <p className="text-sm text-[#525866] max-w-3xl">
-              Upcoming Phase 2 expansions and greenfield urban rapid transit networks currently in trial runs, civil construction, or approved DPR stages across India.
+              Upcoming greenfield urban rapid transit cities currently in construction, DPR/approval, or planning stages across India (existing-city Phase 2 extensions are tracked under Projects & Expansion).
             </p>
           </div>
 

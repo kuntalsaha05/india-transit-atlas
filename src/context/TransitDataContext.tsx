@@ -43,7 +43,7 @@ interface StoredRegistryState {
   sources: SourceRecord[];
 }
 
-const STORAGE_KEY = 'india_transit_atlas_registry_v3';
+const STORAGE_KEY = 'india_transit_atlas_registry_v5';
 
 interface TransitDataContextValue {
   modes: TransitModeInfo[];
@@ -98,7 +98,7 @@ export const TransitDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
           return {
             ...parsed,
             comingSoonCities:
-              Array.isArray(parsed.comingSoonCities) && parsed.comingSoonCities.length >= COMING_SOON_CITIES.length
+              Array.isArray(parsed.comingSoonCities) && parsed.comingSoonCities.length === COMING_SOON_CITIES.length
                 ? parsed.comingSoonCities
                 : COMING_SOON_CITIES,
           };
@@ -156,7 +156,7 @@ export const TransitDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const operationalMonorailKm = sumOperationalByMode('monorail-light-rail');
 
     const operationalSystemsCount = registry.systems.filter((s) => isOperationalLike(s.status)).length;
-    const verifiedStationsCount = registry.systems.reduce((acc, s) => acc + (s.modeId === 'city-bus' ? 0 : s.totalStations), 0);
+    const verifiedStationsCount = registry.systems.reduce((acc, s) => acc + s.totalStations, 0);
 
     return {
       operationalMetroKm: Number(operationalMetroKm.toFixed(1)),
@@ -170,7 +170,7 @@ export const TransitDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
       citiesCovered: registry.cities.length,
       verifiedStationsCount,
       verifiedLinesCount: registry.lines.length,
-      dataAsOf: '2026 Reference',
+      dataAsOf: 'Dec 2026',
     };
   }, [registry]);
 

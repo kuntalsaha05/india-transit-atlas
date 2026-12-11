@@ -468,7 +468,7 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
             onChange={(e) => setModeFilter(e.target.value as ModeId | 'all')}
             className="px-3 py-2 text-xs font-medium bg-white border border-[#E2E0DA] rounded-md text-[#141821]"
           >
-            <option value="all">All 8 Transit Modes</option>
+            <option value="all">All {modes.length} Transit Modes</option>
             {modes.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
@@ -487,7 +487,7 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
             }}
             className="px-3 py-2 text-xs font-medium bg-white border border-[#E2E0DA] rounded-md text-[#141821]"
           >
-            <option value="">All-India Overview (12 Active + 8 Soon)</option>
+            <option value="">All-India Overview ({cities.length} Active + {comingSoonCities.length} Soon)</option>
             {cities.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} ({c.state})

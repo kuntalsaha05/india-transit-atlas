@@ -741,9 +741,9 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
   return (
     <div className="min-h-screen bg-[#F8F7F4] text-[#141821] pb-20 lg:pb-12">
       <WorkspaceHeader
-        kicker="Saved Destinations · 15 City Profiles · Future Pipeline"
+        kicker={`Saved Destinations · ${cities.length} City Profiles · Future Pipeline`}
         title="Saved Places & Travel Planner"
-        subtitle="Launch one-tap multi-modal routes to pinned hubs, plan multi-day stays within walking distance of metro stations, or browse all 15 Indian city profiles."
+        subtitle={`Launch one-tap multi-modal routes to pinned hubs, plan multi-day stays within walking distance of metro stations, or browse all ${cities.length} Indian city profiles.`}
         icon={Bookmark}
         rightSlot={
           <div className="flex items-center gap-1 p-1 bg-[#F3F1EC] border border-[#E2E0DA] rounded-lg overflow-x-auto max-w-full self-start sm:self-auto">
@@ -751,7 +751,7 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
               [
                 { id: 'pinned', label: 'Pinned Places' },
                 { id: 'planner', label: 'Stays & Trips' },
-                { id: 'cities', label: '15 Cities & Pipeline' },
+                { id: 'cities', label: `${cities.length} Cities & Pipeline` },
                 { id: 'analytics', label: 'Analytics' },
               ] as const
             ).map((tab) => (
@@ -953,7 +953,7 @@ export const SavedPlacesWorkspace: React.FC<SavedPlacesWorkspaceProps> = ({
                   onClick={() => setSubTab('cities')}
                   className="text-xs font-semibold text-[#1D4ED8] hover:underline"
                 >
-                  Open Full 15-City Directory →
+                  Open Full {cities.length}-City Directory →
                 </button>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
@@ -1042,12 +1042,14 @@ export const SystemMapWorkspace: React.FC<SystemMapWorkspaceProps> = ({
   onSelectCityProfile,
   onSelectSystemProfile,
   onOpenBooking,
-}) => (
+}) => {
+  const { cities } = useTransitData();
+  return (
   <div className="min-h-screen bg-[#F8F7F4] text-[#141821] pb-20 lg:pb-12">
     <WorkspaceHeader
       kicker="OpenStreetMap · OpenRailwayMap · Station Accessibility Audits"
       title="National System Map"
-      subtitle="Inspect full corridor alignments across all 15 Indian transit cities, toggle OpenRailwayMap track layers, and log live elevator/escalator/crowd station audits."
+      subtitle={`Inspect full corridor alignments across all ${cities.length} Indian transit cities, toggle OpenRailwayMap track layers, and log live elevator/escalator/crowd station audits.`}
       icon={MapIcon}
     />
     <div className="py-6">
@@ -1063,7 +1065,8 @@ export const SystemMapWorkspace: React.FC<SystemMapWorkspaceProps> = ({
       />
     </div>
   </div>
-);
+  );
+};
 
 interface SettingsWorkspaceProps {
   onSelectCity: (cityId: string) => void;

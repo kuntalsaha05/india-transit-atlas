@@ -78,6 +78,8 @@ export interface TransitSystem {
   approvedKm: number;
   proposedKm: number;
   totalStations: number;
+  totalStops?: number;
+  stopsNote?: string;
   elevatedKm: number;
   undergroundKm: number;
   atGradeKm: number;
@@ -278,7 +280,13 @@ export interface ComingSoonCity {
   phase1Km: number;
   stationsPlanned: number;
   expectedLaunch: string;
-  currentStage: 'Trial Runs Active' | 'Systems & Viaduct Finishing' | 'Civil Construction' | 'Approved / DPR';
+  currentStage:
+    | 'Trial Runs Active'
+    | 'Systems & Viaduct Finishing'
+    | 'Civil Construction'
+    | 'Approved / DPR'
+    | 'On hold'
+    | 'Planning / DPR (2016), no construction';
   estimatedFareRangeInr: string;
   summary: string;
   corridors: string;

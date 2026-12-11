@@ -349,7 +349,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <ImageWithFallback
               src="/src/assets/images/hero_delhi_metro_viaduct_1794759112767.jpg"
               alt="Elevated Indian metro train crossing urban avenue viaduct in New Delhi"
-              caption="Fig. 1 — Grade-separated metro viaduct in New Delhi; 395 km operational across Delhi NCR as of 2026."
+              caption="Fig. 1 — Grade-separated metro viaduct in New Delhi; 398.5 km operational across Delhi NCR as of Dec 2026."
               aspectClass="aspect-[16/10] lg:h-full"
               className="h-full"
             />
