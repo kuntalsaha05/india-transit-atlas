@@ -87,7 +87,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
                   Select <strong className="text-[#141821]">Install India Transit Atlas</strong> to add it to your desktop or phone home screen.
                 </li>
                 <li>
-                  Cached OpenStreetMap tiles, 2026 fare slabs, and all 12 city profiles stay accessible underground when offline.
+                  Cached OpenStreetMap tiles, 2026 fare slabs, and all 17 city profiles stay accessible underground when offline.
                 </li>
               </ol>
             )}

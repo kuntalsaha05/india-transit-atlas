@@ -788,8 +788,14 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
                       </div>
                       <div className="mt-1 flex items-center justify-between text-[11px] text-[#525866]">
                         <StatusLabel status={sys.status} />
-                        <span className="font-mono">
-                          {sys.operationalLengthKm > 0 ? `${sys.operationalLengthKm} km` : sys.headwayPeakMin}
+                        <span className="font-mono tabular-nums">
+                          {sys.operationalLengthKm > 0
+                            ? `${sys.operationalLengthKm} km${
+                                sys.totalStations > 0
+                                  ? ` · ${sys.totalStations.toLocaleString()} stations`
+                                  : ''
+                              }`
+                            : sys.headwayPeakMin}
                         </span>
                       </div>
                     </button>

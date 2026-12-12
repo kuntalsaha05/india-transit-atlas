@@ -43,7 +43,7 @@ interface StoredRegistryState {
   sources: SourceRecord[];
 }
 
-const STORAGE_KEY = 'india_transit_atlas_registry_v5';
+const STORAGE_KEY = 'india_transit_atlas_registry_v6';
 
 interface TransitDataContextValue {
   modes: TransitModeInfo[];

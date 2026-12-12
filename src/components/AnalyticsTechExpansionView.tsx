@@ -73,6 +73,35 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
     [systems]
   );
 
+  const totalOperationalMetroRailKm = useMemo(
+    () =>
+      Number(
+        systems
+          .filter(
+            (s) =>
+              s.modeId === 'metro-rail' &&
+              (s.status === 'Operational' || s.status === 'Partially Operational')
+          )
+          .reduce((acc, s) => acc + s.operationalLengthKm, 0)
+          .toFixed(1)
+      ),
+    [systems]
+  );
+
+  const metroGrowthSeries = useMemo(() => {
+    let runningFloor = 0;
+    return NATIONAL_METRO_GROWTH_SERIES.map((pt, idx) => {
+      const isFinal = idx === NATIONAL_METRO_GROWTH_SERIES.length - 1;
+      const value = isFinal ? totalOperationalMetroRailKm : pt.operationalKm;
+      const monotonicValue = Number(Math.max(runningFloor, value).toFixed(1));
+      runningFloor = monotonicValue;
+      return {
+        ...pt,
+        operationalKm: monotonicValue,
+      };
+    });
+  }, [totalOperationalMetroRailKm]);
+
   const ridershipChartData = useMemo(() => {
     return ridershipSnapshots
       .slice()
@@ -181,29 +210,40 @@ export const AnalyticsTechExpansionView: React.FC<AnalyticsTechExpansionViewProp
 
             {/* Historical Growth of India's Operational Metro Rail */}
             <div className="bg-white border border-[#E2E0DA] rounded-lg p-6">
-              <h2 className="text-lg font-serif font-semibold text-[#141821]">
-                India Metro Operational Network Expansion (2002–2026)
-              </h2>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-lg font-serif font-semibold text-[#141821]">
+                  National Metro Route Length (km) 2002 → 2026
+                </h2>
+                <span className="text-xs font-mono font-semibold text-[#1D4ED8] tabular-nums">
+                  2026: {totalOperationalMetroRailKm.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km
+                </span>
+              </div>
               <p className="text-xs text-[#525866] mt-1 mb-4">
-                Verified national operational metro rail route length milestones (MoHUA / operator abstracts).
+                Metro-rail operational route length milestones only (excludes suburban rail, monorail, BRTS &amp; tram).
               </p>
               <div className="h-[320px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={NATIONAL_METRO_GROWTH_SERIES} margin={{ top: 10, right: 16, left: -10, bottom: 10 }}>
+                  <AreaChart data={metroGrowthSeries} margin={{ top: 10, right: 16, left: -10, bottom: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#EBE8E1" />
                     <XAxis dataKey="year" tick={{ fontSize: 11, fill: '#525866' }} />
-                    <YAxis tick={{ fontSize: 11, fill: '#525866' }} unit=" km" />
+                    <YAxis domain={[0, 1200]} tick={{ fontSize: 11, fill: '#525866' }} unit=" km" />
                     <Tooltip
                       contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E0DA', fontSize: '12px' }}
+                      formatter={(value) => [
+                        `${Number(value ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`,
+                        'Operational Metro Rail',
+                      ]}
                     />
                     <Area
                       type="monotone"
                       dataKey="operationalKm"
-                      name="Operational Metro (km)"
+                      name="Operational Metro Rail (km)"
                       stroke="#1D4ED8"
                       fill="#1D4ED8"
                       fillOpacity={0.14}
                       strokeWidth={2.5}
+                      dot={{ r: 3.5, fill: '#1D4ED8', strokeWidth: 0 }}
+                      activeDot={{ r: 5 }}
                     />
                   </AreaChart>
                 </ResponsiveContainer>

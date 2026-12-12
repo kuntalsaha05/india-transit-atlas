@@ -267,7 +267,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="lg:col-span-6 flex flex-col justify-between space-y-6">
             <div className="space-y-4">
               <p className="text-xs font-mono uppercase tracking-widest text-[#1D4ED8]">
-                Customer-First Mobility & Travel Companion · 2026 Live Fares
+                Customer-First Mobility & Travel Companion · 2026 Official Tariffs
               </p>
               <h1 className="text-3xl sm:text-5xl font-serif font-semibold tracking-tight text-[#141821] leading-[1.1] text-balance">
                 {t('heroHeadline')}
@@ -426,7 +426,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               2026 Official Tariff Guide · {activeCity.name}
             </p>
             <h2 className="text-2xl sm:text-3xl font-serif font-semibold text-[#141821] mt-1">
-              Direct Ticket Booking & Exact Fares
+              Direct Ticket Booking & Official Tariffs
             </h2>
           </div>
           <button

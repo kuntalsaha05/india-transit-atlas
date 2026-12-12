@@ -202,7 +202,13 @@ export const CitiesDirectoryView: React.FC<CitiesDirectoryViewProps> = ({
                       <div className="flex items-center justify-between pt-1">
                         <StatusLabel status={sys.status} />
                         <span className="text-xs font-mono tabular-nums text-[#141821]">
-                          {sys.operationalLengthKm > 0 ? `${sys.operationalLengthKm} km` : sys.fleetCountLabel.split(' ')[0]}
+                          {sys.operationalLengthKm > 0
+                            ? `${sys.operationalLengthKm} km${
+                                sys.totalStations > 0
+                                  ? ` · ${sys.totalStations.toLocaleString()} stations`
+                                  : ''
+                              }`
+                            : sys.fleetCountLabel.split(' ')[0]}
                         </span>
                       </div>
                     </div>
@@ -273,6 +279,18 @@ export const CitiesDirectoryView: React.FC<CitiesDirectoryViewProps> = ({
                       ))}
                     </tbody>
                   </table>
+                  {citySystems.some((s) => s.totalStations > 0) && (
+                    <div className="mt-2.5 text-[11px] font-mono text-[#525866] tabular-nums">
+                      Verified unique stations across {selectedCity.name} rapid/rail systems:{' '}
+                      <strong className="text-[#141821]">
+                        {citySystems
+                          .reduce((acc, s) => acc + s.totalStations, 0)
+                          .toLocaleString()}{' '}
+                        stations
+                      </strong>{' '}
+                      (interchange stations counted once).
+                    </div>
+                  )}
                 </div>
               )}
 

@@ -247,7 +247,13 @@ export const SuburbanDepartureBoard: React.FC<SuburbanDepartureBoardProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-[#141821]">{sys.name}</span>
                   <span className="text-xs font-mono text-[#1D4ED8] tabular-nums shrink-0">
-                    {sys.operationalLengthKm > 0 ? `${sys.operationalLengthKm} km` : 'Surface Fleet'}
+                    {sys.operationalLengthKm > 0
+                      ? `${sys.operationalLengthKm} km${
+                          sys.totalStations > 0
+                            ? ` · ${sys.totalStations.toLocaleString()} stations`
+                            : ''
+                        }`
+                      : 'Surface Fleet'}
                   </span>
                 </div>
                 <div className="text-xs font-mono text-[#525866]">
@@ -275,7 +281,7 @@ export const SuburbanDepartureBoard: React.FC<SuburbanDepartureBoardProps> = ({
           </div>
           {cityCorridorLines.length === 0 ? (
             <p className="text-xs text-[#525866]">
-              Switch to the “All Lines &amp; Systems” tab above to browse all 29 national transit systems across 15 cities.
+              Switch to the “All Lines &amp; Systems” tab above to browse all {systems.length} national transit systems across {cities.length} cities.
             </p>
           ) : (
             <div className="overflow-x-auto">

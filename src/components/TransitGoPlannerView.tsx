@@ -24,7 +24,16 @@ import { useTransitData } from '../context/TransitDataContext';
 import { useOsmMetroTracks } from '../hooks/useOsmMetroTracks';
 import { LiveTransitVehicle, Station } from '../types/transit';
 import { haversineKm } from '../utils/geoLocation';
+import {
+  calculateLastMileOptions,
+  EndpointLastMilePlan,
+  findKnownPlacesForCity,
+  InterchangeTransferInfo,
+  resolveEndpointPlace,
+  resolveInterchangeTransfer,
+} from '../utils/lastMileConnectivity';
 import { traceRealOsmMetroLeg } from '../utils/osmMetroLines';
+import { FirstLastMilePanel } from './FirstLastMilePanel';
 import { OpenMapMarker, OpenMapPolyline, OpenSourceMap } from './OpenSourceMap';
 
 type FilterMode = 'all' | 'metro' | 'bus' | 'scooter' | 'train' | 'rideshare' | 'ferry';
@@ -55,11 +64,13 @@ interface RouteOption {
   totalMin: number;
   departureWindow: string;
   fareInr: number;
+  fareDisplay?: string;
   transfers: number;
   ticketLabel: string;
   telemetryLine: string;
   co2SavedKg: number;
   legs: RouteLeg[];
+  interchangeNote?: InterchangeTransferInfo | null;
   transferPoints: { lat: number; lng: number; name: string; color: string }[];
 }
 
@@ -164,7 +175,7 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
   onOpenBooking,
   onOpenDisruptions,
 }) => {
-  const { cities, systems, lines, stations, ticketingProfiles } = useTransitData();
+  const { cities, systems, lines, stations, hotels, ticketingProfiles } = useTransitData();
 
   const activeCity = useMemo(
     () => cities.find((c) => c.id === activeCityId) ?? cities[0],
@@ -179,6 +190,11 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
   const cityLines = useMemo(
     () => lines.filter((l) => l.cityId === activeCity.id),
     [lines, activeCity.id]
+  );
+
+  const cityHotels = useMemo(
+    () => hotels.filter((h) => h.cityId === activeCity.id),
+    [hotels, activeCity.id]
   );
 
   // Live accurate OpenStreetMap Overpass metro / monorail / RRTS tracks for the active city
@@ -389,34 +405,54 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
     };
   }, [activeCity.id, activeCity.name]);
 
-  // Derive realistic, stable coordinates for origin, metro boarding, metro alighting, and final destination
+  // Derive realistic, stable coordinates for origin, metro boarding, optional interchange, metro alighting, and final destination
   const routeGeometry = useMemo(() => {
     const cityLat = activeCity.coordinates[0];
     const cityLng = activeCity.coordinates[1];
 
-    const findNearestStation = (pt: [number, number], excludeId?: string): Station | undefined => {
-      let best: Station | undefined;
-      let bestDist = Infinity;
-      for (const s of cityStations) {
-        if (excludeId && s.id === excludeId) continue;
-        const d = haversineKm(pt[0], pt[1], s.latitude, s.longitude);
-        if (d < bestDist) {
-          bestDist = d;
-          best = s;
-        }
-      }
-      return best;
-    };
+    const topOriginOsmPt: [number, number] | null =
+      originOsmSuggestions[0] &&
+      Number.isFinite(originOsmSuggestions[0].lat) &&
+      Number.isFinite(originOsmSuggestions[0].lng)
+        ? [originOsmSuggestions[0].lat, originOsmSuggestions[0].lng]
+        : null;
 
-    const stationA: Station | undefined = originCoordsOverride
-      ? findNearestStation(originCoordsOverride)
-      : cityStations.find((s) => s.id === selectedOriginStationId) ?? cityStations[0];
+    const topDestOsmPt: [number, number] | null =
+      destOsmSuggestions[0] &&
+      Number.isFinite(destOsmSuggestions[0].lat) &&
+      Number.isFinite(destOsmSuggestions[0].lng)
+        ? [destOsmSuggestions[0].lat, destOsmSuggestions[0].lng]
+        : null;
 
-    const stationB: Station | undefined = destCoordsOverride
-      ? findNearestStation(destCoordsOverride, stationA?.id)
-      : cityStations.find((s) => s.id === selectedDestStationId && s.id !== stationA?.id) ??
-        cityStations.find((s) => s.id !== stationA?.id) ??
-        cityStations[0];
+    const resolvedOrigin = resolveEndpointPlace({
+      cityId: activeCity.id,
+      cityCenter: [cityLat, cityLng],
+      rawText: originText,
+      selectedStationId: selectedOriginStationId,
+      coordsOverride: originCoordsOverride,
+      topOsmSuggestionCoords: topOriginOsmPt,
+      userGpsCoords: userCoords,
+      cityStations,
+      cityHotels,
+      fallbackIndex: 0,
+    });
+
+    const resolvedDest = resolveEndpointPlace({
+      cityId: activeCity.id,
+      cityCenter: [cityLat, cityLng],
+      rawText: destText,
+      selectedStationId: selectedDestStationId,
+      coordsOverride: destCoordsOverride,
+      topOsmSuggestionCoords: topDestOsmPt,
+      userGpsCoords: null,
+      cityStations,
+      cityHotels,
+      excludeStationId: resolvedOrigin.station?.id,
+      fallbackIndex: 1,
+    });
+
+    const stationA = resolvedOrigin.station;
+    const stationB = resolvedDest.station;
 
     // Anchor metro start & end strictly to stationA and stationB so OSM async load never shifts endpoints
     const metroStart: [number, number] = stationA
@@ -428,27 +464,41 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
         ? [stationB.latitude, stationB.longitude]
         : [metroStart[0] + 0.036, metroStart[1] + 0.029];
 
-    const primaryLine = cityLines[0];
-    const tracedOsm = traceRealOsmMetroLeg(osmMetro.lines, metroStart, metroEnd);
-    const metroCoords: [number, number][] = tracedOsm
-      ? tracedOsm.coordinates
-      : [metroStart, metroEnd];
+    // Check if stationA and stationB require an interchange transfer (e.g. Swargate -> Vanaz via District Court)
+    const interchangeInfo = resolveInterchangeTransfer(stationA, stationB, cityStations, cityLines);
+    const interchangeStation = interchangeInfo
+      ? cityStations.find((s) => s.id === interchangeInfo.stationId)
+      : undefined;
 
-    const isGpsOrigin =
-      !originCoordsOverride &&
-      selectedOriginStationId === 'gps' &&
-      Boolean(userCoords) &&
-      haversineKm(userCoords![0], userCoords![1], cityLat, cityLng) < 45;
+    const primaryLine =
+      (stationA?.lineIds[0] ? cityLines.find((l) => l.id === stationA.lineIds[0]) : undefined) ??
+      cityLines[0];
 
-    const actualOrigin: [number, number] = originCoordsOverride
-      ? originCoordsOverride
-      : isGpsOrigin && userCoords
-      ? userCoords
-      : metroStart;
+    let metroCoords: [number, number][];
+    let tracedOsmLineName: string | undefined;
+    let tracedOsmLineCode: string | undefined;
+    let tracedOsmLineColor: string | undefined;
+    let isOsmTrackSnapped = false;
 
-    const actualDest: [number, number] = destCoordsOverride
-      ? destCoordsOverride
-      : metroEnd;
+    if (interchangeStation) {
+      const hubPt: [number, number] = [interchangeStation.latitude, interchangeStation.longitude];
+      const leg1Traced = traceRealOsmMetroLeg(osmMetro.lines, metroStart, hubPt);
+      const leg2Traced = traceRealOsmMetroLeg(osmMetro.lines, hubPt, metroEnd);
+      const part1 = leg1Traced ? leg1Traced.coordinates : [metroStart, hubPt];
+      const part2 = leg2Traced ? leg2Traced.coordinates : [hubPt, metroEnd];
+      metroCoords = [...part1, ...part2.slice(1)];
+      isOsmTrackSnapped = Boolean(leg1Traced || leg2Traced);
+    } else {
+      const tracedOsm = traceRealOsmMetroLeg(osmMetro.lines, metroStart, metroEnd);
+      metroCoords = tracedOsm ? tracedOsm.coordinates : [metroStart, metroEnd];
+      tracedOsmLineName = tracedOsm?.line.name;
+      tracedOsmLineCode = tracedOsm?.line.shortCode;
+      tracedOsmLineColor = tracedOsm?.line.colorHex;
+      isOsmTrackSnapped = Boolean(tracedOsm);
+    }
+
+    const actualOrigin: [number, number] = resolvedOrigin.coords;
+    const actualDest: [number, number] = resolvedDest.coords;
 
     const accessStraightKm = haversineKm(
       actualOrigin[0],
@@ -462,16 +512,58 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
       actualDest[0],
       actualDest[1]
     );
-    const metroStraightKm = haversineKm(
-      metroStart[0],
-      metroStart[1],
-      metroEnd[0],
-      metroEnd[1]
-    );
+    const metroStraightKm = interchangeStation
+      ? haversineKm(metroStart[0], metroStart[1], interchangeStation.latitude, interchangeStation.longitude) +
+        haversineKm(interchangeStation.latitude, interchangeStation.longitude, metroEnd[0], metroEnd[1])
+      : haversineKm(metroStart[0], metroStart[1], metroEnd[0], metroEnd[1]);
+
+    const metroTrackKm = Number(Math.max(1.2, metroStraightKm * 1.22).toFixed(1));
+    const accessKm = resolvedOrigin.isNonStationPlace
+      ? resolvedOrigin.lastMileDistanceKm
+      : Number((accessStraightKm * 1.25).toFixed(2));
+    const egressKm = resolvedDest.isNonStationPlace
+      ? resolvedDest.lastMileDistanceKm
+      : Number((egressStraightKm * 1.25).toFixed(2));
+
     const distKm = Math.max(
       1.2,
-      Number(((accessStraightKm + metroStraightKm + egressStraightKm) * 1.24).toFixed(1))
+      Number((accessKm + metroTrackKm + egressKm).toFixed(1))
     );
+
+    const boardStationName = stationA?.name || primaryLine?.startStation || 'Central Metro Station';
+    const alightStationName = stationB?.name || primaryLine?.terminalStation || 'Downtown Interchange';
+
+    const firstMilePlan: EndpointLastMilePlan = {
+      legType: 'first-mile',
+      placeLabel: resolvedOrigin.resolvedPlaceLabel,
+      stationName: boardStationName,
+      stationId: stationA?.id || 'origin-station',
+      isNonStationPlace: resolvedOrigin.isNonStationPlace,
+      distanceKm: resolvedOrigin.lastMileDistanceKm,
+      distanceSourceLabel: resolvedOrigin.distanceSourceLabel,
+      options: calculateLastMileOptions(resolvedOrigin.lastMileDistanceKm),
+    };
+
+    const lastMilePlan: EndpointLastMilePlan = {
+      legType: 'last-mile',
+      placeLabel: resolvedDest.resolvedPlaceLabel,
+      stationName: alightStationName,
+      stationId: stationB?.id || 'dest-station',
+      isNonStationPlace: resolvedDest.isNonStationPlace,
+      distanceKm: resolvedDest.lastMileDistanceKm,
+      distanceSourceLabel: resolvedDest.distanceSourceLabel,
+      options: calculateLastMileOptions(resolvedDest.lastMileDistanceKm),
+    };
+
+    const metroLineName = interchangeInfo
+      ? `${interchangeInfo.fromLineName} → ${interchangeInfo.toLineName}`
+      : tracedOsmLineName || primaryLine?.name || `${activeCity.name.split(' ')[0]} Metro Line 1`;
+    const metroLineCode = interchangeInfo
+      ? `${interchangeInfo.fromLineCode}→${interchangeInfo.toLineCode}`
+      : tracedOsmLineCode || primaryLine?.lineCode || 'M1';
+    const metroLineColor = interchangeInfo
+      ? interchangeInfo.fromLineColor
+      : tracedOsmLineColor || primaryLine?.colorHex || '#1D4ED8';
 
     return {
       originPt: actualOrigin,
@@ -479,28 +571,37 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
       metroEnd,
       destPt: actualDest,
       metroCoords,
-      metroLineName: tracedOsm?.line.name || primaryLine?.name || `${activeCity.name.split(' ')[0]} Metro Line 1`,
-      metroLineCode: tracedOsm?.line.shortCode || primaryLine?.lineCode || 'M1',
-      metroLineColor: tracedOsm?.line.colorHex || primaryLine?.colorHex || '#1D4ED8',
-      isOsmTrackSnapped: Boolean(tracedOsm),
-      boardStationName: stationA?.name || primaryLine?.startStation || 'Central Metro Station',
-      alightStationName: stationB?.name || primaryLine?.terminalStation || 'Downtown Interchange',
-      accessKm: Number((accessStraightKm * 1.25).toFixed(2)),
-      egressKm: Number((egressStraightKm * 1.25).toFixed(2)),
-      metroTrackKm: Number(Math.max(1.2, metroStraightKm * 1.22).toFixed(1)),
+      metroLineName,
+      metroLineCode,
+      metroLineColor,
+      isOsmTrackSnapped,
+      boardStationName,
+      alightStationName,
+      accessKm,
+      egressKm,
+      metroTrackKm,
       distKm,
-      needsFirstMileWalk: accessStraightKm > 0.15,
-      needsLastMileScooter: egressStraightKm > 0.5,
+      needsFirstMileWalk: resolvedOrigin.isNonStationPlace || accessStraightKm > 0.15,
+      needsLastMileScooter: resolvedDest.isNonStationPlace && resolvedDest.lastMileDistanceKm > 0.8,
+      interchangeInfo,
+      interchangeStation,
+      firstMilePlan,
+      lastMilePlan,
     };
   }, [
     activeCity,
     cityStations,
     cityLines,
+    cityHotels,
     osmMetro.lines,
+    originText,
+    destText,
     selectedOriginStationId,
     selectedDestStationId,
     originCoordsOverride,
     destCoordsOverride,
+    originOsmSuggestions,
+    destOsmSuggestions,
     userCoords,
   ]);
 
@@ -571,25 +672,29 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
     const slabList = primaryTicket?.fareSlabs ?? [];
     const chosenSlab = slabList[Math.min(slabIdx, Math.max(0, slabList.length - 1))];
     const baseMetroFare = chosenSlab?.standardInr ?? primaryTicket?.minFareInr ?? 20;
-    const scooterAddon = routeGeometry.needsLastMileScooter ? 15 : 0;
     const busFare = Math.max(10, Math.round((baseMetroFare * 0.5) / 5) * 5);
-    const rideshareFare = Math.max(95, Math.round((45 + effectiveDistKm * 18) / 5) * 5);
+    const directCabOption = calculateLastMileOptions(effectiveDistKm)[2];
+    const rideshareFare = directCabOption.fareMinInr;
 
     // Deterministic leg times based strictly on fixed distances & speeds (zero OSRM latency jitter)
     const walkMin1 = routeGeometry.needsFirstMileWalk
-      ? Math.max(3, Math.min(18, Math.round((routeGeometry.accessKm / 4.8) * 60)))
+      ? Math.max(3, Math.min(25, Math.round(routeGeometry.accessKm * 12)))
       : 2;
-    const metroMin = Math.max(6, Math.min(40, Math.round((routeGeometry.metroTrackKm / 32) * 60 + 3)));
+    const interchangeWalkAdd = routeGeometry.interchangeInfo ? routeGeometry.interchangeInfo.walkAvgMin : 0;
+    const metroMin = Math.max(
+      6,
+      Math.min(48, Math.round((routeGeometry.metroTrackKm / 32) * 60 + 3 + interchangeWalkAdd))
+    );
     const egressMin = routeGeometry.needsLastMileScooter
-      ? Math.max(3, Math.min(16, Math.round((routeGeometry.egressKm / 14) * 60 + 1)))
+      ? Math.max(3, Math.min(25, Math.round(routeGeometry.egressKm * 12)))
       : 2;
     const recTotal = walkMin1 + metroMin + egressMin;
 
     const walkStreetHint = routeGeometry.needsFirstMileWalk
-      ? `Walk ${routeGeometry.accessKm.toFixed(2)} km to ${routeGeometry.boardStationName} AFC entry gates.`
+      ? `First mile: ${routeGeometry.accessKm.toFixed(1)} km to ${routeGeometry.boardStationName} (compare Walk / Auto / Cab below).`
       : `Enter ${routeGeometry.boardStationName} concourse and tap NCMC / QR at Gate 2.`;
     const egressStreetHint = routeGeometry.needsLastMileScooter
-      ? `Unlock shared e-scooter at ${routeGeometry.alightStationName} Exit B (${routeGeometry.egressKm.toFixed(2)} km last mile).`
+      ? `Last mile: ${routeGeometry.egressKm.toFixed(1)} km from ${routeGeometry.alightStationName} to ${routeGeometry.lastMilePlan.placeLabel} (compare Walk / Auto / Cab below).`
       : `Exit ${routeGeometry.alightStationName} via concourse escalator to street plaza.`;
     const driveStreetHint = `Direct pickup via arterial corridor (${effectiveDistKm.toFixed(1)} km estimated road distance).`;
     const bikeStreetHint = `Direct cycle corridor along urban avenues (${effectiveDistKm.toFixed(1)} km estimated distance).`;
@@ -599,28 +704,40 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
     const t2 = formatIstClock(addMinutes(start, walkMin1 + metroMin));
     const t3 = formatIstClock(addMinutes(start, recTotal));
 
+    const transferCount =
+      (routeGeometry.interchangeInfo ? 1 : 0) + (routeGeometry.needsLastMileScooter ? 1 : 0);
+
+    const metroInstruction = routeGeometry.interchangeInfo
+      ? `Board ${routeGeometry.interchangeInfo.fromLineName} at ${routeGeometry.boardStationName} → change at ${routeGeometry.interchangeInfo.stationName} (${routeGeometry.interchangeInfo.walkRangeLabel} walk between lines) → ${routeGeometry.interchangeInfo.toLineName} to ${routeGeometry.alightStationName} (${routeGeometry.metroTrackKm} km).`
+      : `Board ${routeGeometry.metroLineCode} Platform 1 · ${routeGeometry.metroTrackKm} km ride to ${routeGeometry.alightStationName}.`;
+
     const recommended: RouteOption = {
       id: 'recommended-hybrid',
       title: `${routeGeometry.metroLineCode} • ${routeGeometry.metroLineName}`,
-      subtitle: routeGeometry.needsLastMileScooter
-        ? 'Metro + Shared E-Scooter + Walk'
+      subtitle: routeGeometry.interchangeInfo
+        ? `Via ${routeGeometry.interchangeInfo.stationName} (${routeGeometry.interchangeInfo.walkRangeLabel} line transfer)`
+        : routeGeometry.needsLastMileScooter
+        ? 'Metro + First/Last Mile Options'
         : 'Direct Metro Corridor (One-Way)',
       modes: routeGeometry.needsLastMileScooter ? ['all', 'metro', 'scooter'] : ['all', 'metro'],
       isRecommended: true,
       totalMin: recTotal,
       departureWindow: `${t0} – ${t3}`,
-      fareInr: baseMetroFare + scooterAddon,
-      transfers: routeGeometry.needsLastMileScooter ? 1 : 0,
+      fareInr: baseMetroFare,
+      transfers: transferCount,
       ticketLabel: 'Unified NCMC / ONDC Ticket Active',
-      telemetryLine: routeGeometry.needsLastMileScooter
-        ? `${routeGeometry.metroTrackKm} km rail · Next train in 3 min · E-scooters at exit`
+      telemetryLine: routeGeometry.interchangeInfo
+        ? `${routeGeometry.metroTrackKm} km rail · ${routeGeometry.interchangeInfo.walkRangeLabel} walk inside ${routeGeometry.interchangeInfo.stationName}`
+        : routeGeometry.needsLastMileScooter
+        ? `${routeGeometry.metroTrackKm} km rail · Next train in 3 min · Last-mile options below`
         : `${routeGeometry.metroTrackKm} km direct rail · Next train in 3 min · 0 transfers`,
       co2SavedKg: Number((effectiveDistKm * 0.14).toFixed(1)),
+      interchangeNote: routeGeometry.interchangeInfo,
       legs: [
         {
           id: 'leg-walk-access',
           mode: 'walk',
-          label: routeGeometry.needsFirstMileWalk ? 'Walk to station' : 'Station entry',
+          label: routeGeometry.needsFirstMileWalk ? 'First mile to station' : 'Station entry',
           durationMin: walkMin1,
           startTime: t0,
           endTime: t1,
@@ -647,24 +764,24 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
           endTime: t2,
           fromName: routeGeometry.boardStationName,
           toName: routeGeometry.alightStationName,
-          instruction: `Board ${routeGeometry.metroLineCode} Platform 1 · ${routeGeometry.metroTrackKm} km ride to ${routeGeometry.alightStationName}.`,
+          instruction: metroInstruction,
           color: routeGeometry.metroLineColor,
           weight: 5.5,
           coordinates: routeGeometry.metroCoords,
         },
         {
           id: 'leg-scooter-lastmile',
-          mode: routeGeometry.needsLastMileScooter ? 'scooter' : 'walk',
-          label: routeGeometry.needsLastMileScooter ? 'Shared E-Scooter / Yulu' : 'Station exit walk',
+          mode: 'walk',
+          label: routeGeometry.needsLastMileScooter ? 'Last mile from station' : 'Station exit walk',
           durationMin: egressMin,
           startTime: t2,
           endTime: t3,
           fromName: `${routeGeometry.alightStationName} Exit B`,
           toName: destText,
           instruction: egressStreetHint,
-          color: routeGeometry.needsLastMileScooter ? '#14B8A6' : '#64748B',
-          dashArray: routeGeometry.needsLastMileScooter ? '8 8' : '2 7',
-          weight: routeGeometry.needsLastMileScooter ? 4 : 3.5,
+          color: '#64748B',
+          dashArray: '2 7',
+          weight: 3.5,
           coordinates:
             routeGeometry.needsLastMileScooter &&
             osrmBundle.scooterLastMile?.coordinates &&
@@ -680,11 +797,21 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
           name: `Board ${routeGeometry.metroLineCode} · ${routeGeometry.boardStationName}`,
           color: routeGeometry.metroLineColor,
         },
+        ...(routeGeometry.interchangeStation && routeGeometry.interchangeInfo
+          ? [
+              {
+                lat: routeGeometry.interchangeStation.latitude,
+                lng: routeGeometry.interchangeStation.longitude,
+                name: `Interchange · ${routeGeometry.interchangeInfo.stationName} (${routeGeometry.interchangeInfo.walkRangeLabel} walk)`,
+                color: routeGeometry.interchangeInfo.toLineColor,
+              },
+            ]
+          : []),
         {
           lat: routeGeometry.metroEnd[0],
           lng: routeGeometry.metroEnd[1],
           name: routeGeometry.needsLastMileScooter
-            ? `Transfer to Shared Scooter · ${routeGeometry.alightStationName}`
+            ? `Last Mile · ${routeGeometry.alightStationName} → ${routeGeometry.lastMilePlan.placeLabel}`
             : `Alight ${routeGeometry.metroLineCode} · ${routeGeometry.alightStationName}`,
           color: routeGeometry.needsLastMileScooter ? '#14B8A6' : routeGeometry.metroLineColor,
         },
@@ -806,9 +933,10 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
       totalMin: rideTotal,
       departureWindow: `${formatIstClock(addMinutes(start, 3))} – ${formatIstClock(addMinutes(start, rideTotal + 3))}`,
       fareInr: rideshareFare,
+      fareDisplay: `${directCabOption.fareText} · Indicative`,
       transfers: 0,
-      ticketLabel: 'ONDC Zero-Commission Auto / Cab',
-      telemetryLine: `3 min pickup · ${effectiveDistKm.toFixed(1)} km street route`,
+      ticketLabel: 'Indicative, not a live fare',
+      telemetryLine: `Indicative, not a live fare · ${effectiveDistKm.toFixed(1)} km street route`,
       co2SavedKg: 0,
       legs: [
         {
@@ -1220,21 +1348,45 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                       </div>
                     </button>
                   ))}
-                  {cityStations.slice(0, 5).map((st) => (
+                  {findKnownPlacesForCity(activeCity.id, originText).map((place) => (
                     <button
-                      key={st.id}
+                      key={place.id}
                       type="button"
                       onClick={() => {
-                        setOriginText(st.name);
-                        setSelectedOriginStationId(st.id);
-                        setOriginCoordsOverride([st.latitude, st.longitude]);
+                        setOriginText(place.name);
+                        setSelectedOriginStationId('landmark');
+                        setOriginCoordsOverride([place.latitude, place.longitude]);
                         setShowOriginMenu(false);
                       }}
-                      className="w-full px-3 py-2 text-left text-xs text-[#141821] hover:bg-[#F8F7F4] truncate"
+                      className="w-full px-3 py-2 text-left hover:bg-[#F8F7F4]"
                     >
-                      {st.name}
+                      <div className="text-xs font-semibold text-[#141821] truncate">{place.name}</div>
+                      <div className="text-[10px] text-[#0F766E] truncate">
+                        {place.category} · Nearest station with first-mile options
+                      </div>
                     </button>
                   ))}
+                  {cityStations
+                    .filter((st) => {
+                      const q = originText.trim().toLowerCase();
+                      return !q || st.name.toLowerCase().includes(q) || cityStations.length <= 8;
+                    })
+                    .slice(0, 8)
+                    .map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => {
+                          setOriginText(st.name);
+                          setSelectedOriginStationId(st.id);
+                          setOriginCoordsOverride([st.latitude, st.longitude]);
+                          setShowOriginMenu(false);
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs text-[#141821] hover:bg-[#F8F7F4] truncate"
+                      >
+                        {st.name}
+                      </button>
+                    ))}
                 </div>
               )}
             </div>
@@ -1282,21 +1434,45 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                       </div>
                     </button>
                   ))}
-                  {cityStations.slice(0, 6).map((st) => (
+                  {findKnownPlacesForCity(activeCity.id, destText).map((place) => (
                     <button
-                      key={st.id}
+                      key={place.id}
                       type="button"
                       onClick={() => {
-                        setDestText(`Work (${st.name})`);
-                        setSelectedDestStationId(st.id);
-                        setDestCoordsOverride([st.latitude, st.longitude]);
+                        setDestText(place.name);
+                        setSelectedDestStationId('landmark');
+                        setDestCoordsOverride([place.latitude, place.longitude]);
                         setShowDestMenu(false);
                       }}
-                      className="w-full px-3 py-2 text-left text-xs text-[#141821] hover:bg-[#F8F7F4] truncate"
+                      className="w-full px-3 py-2 text-left hover:bg-[#F8F7F4]"
                     >
-                      {st.name}
+                      <div className="text-xs font-semibold text-[#141821] truncate">{place.name}</div>
+                      <div className="text-[10px] text-[#0F766E] truncate">
+                        {place.category} · Nearest station with last-mile options
+                      </div>
                     </button>
                   ))}
+                  {cityStations
+                    .filter((st) => {
+                      const q = destText.trim().toLowerCase();
+                      return !q || st.name.toLowerCase().includes(q) || cityStations.length <= 8;
+                    })
+                    .slice(0, 8)
+                    .map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => {
+                          setDestText(st.name);
+                          setSelectedDestStationId(st.id);
+                          setDestCoordsOverride([st.latitude, st.longitude]);
+                          setShowDestMenu(false);
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs text-[#141821] hover:bg-[#F8F7F4] truncate"
+                      >
+                        {st.name}
+                      </button>
+                    ))}
                 </div>
               )}
             </div>
@@ -1438,10 +1614,25 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
               ))}
             </div>
 
+            {/* Inline Interchange Platform Walk Time (part of route, not a separate leg) */}
+            {recommendedCard.interchangeNote && (
+              <div className="px-2.5 py-2 rounded-md bg-[#F8F7F4] border border-[#E2E0DA] flex items-start gap-2 text-[11px] text-[#141821]">
+                <Footprints className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  <strong className="font-semibold">
+                    {recommendedCard.interchangeNote.walkRangeLabel} interchange walk
+                  </strong>{' '}
+                  inside {recommendedCard.interchangeNote.stationName} (
+                  {recommendedCard.interchangeNote.fromLineName} ↔{' '}
+                  {recommendedCard.interchangeNote.toLineName})
+                </span>
+              </div>
+            )}
+
             {/* Fare & Live Availability Telemetry */}
             <div className="pt-2.5 border-t border-[#E2E0DA] space-y-1 text-xs">
               <div className="text-[#141821] font-medium tabular-nums">
-                ₹{recommendedCard.fareInr} total · {recommendedCard.transfers} Transfer ·{' '}
+                ₹{recommendedCard.fareInr} total · {recommendedCard.transfers} Transfer{recommendedCard.transfers === 1 ? '' : 's'} ·{' '}
                 <span className="text-[#0F766E]">{recommendedCard.ticketLabel}</span>
               </div>
               <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#525866]">
@@ -1504,6 +1695,12 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
           </div>
         )}
 
+        {/* First Mile / Last Mile Connectivity Options (Walk · Auto-rickshaw · Cab) */}
+        <FirstLastMilePanel
+          firstMile={routeGeometry.firstMilePlan}
+          lastMile={routeGeometry.lastMilePlan}
+        />
+
         {/* Alternative Routes & Services List */}
         <div className="space-y-2.5 pt-1">
           <div className="flex items-center justify-between text-xs">
@@ -1541,7 +1738,7 @@ export const TransitGoPlannerView: React.FC<TransitGoPlannerViewProps> = ({
                         {route.totalMin} min
                       </div>
                       <div className="text-xs font-mono font-medium text-[#1D4ED8]">
-                        ₹{route.fareInr}
+                        {route.fareDisplay ?? `₹${route.fareInr}`}
                       </div>
                     </div>
                   </div>
